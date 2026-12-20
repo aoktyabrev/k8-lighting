@@ -43,7 +43,9 @@ internal sealed partial class MainForm : Form
     private readonly CheckBox _blankDisplay = new() { AutoSize = true, Text = S.BlankOnDisplayOff };
     private readonly CheckBox _blankSleep = new() { AutoSize = true, Text = S.BlankOnSleep };
     private readonly Label _appLabel = new() { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new(12, 0, 0, 0), ForeColor = SystemColors.GrayText };
-    private readonly ContextMenuStrip _newMenu = new();
+    private readonly TabControl _tabs = new() { Dock = DockStyle.Fill, Padding = new(12, 4) };
+    private readonly ListBox _templates = new() { Dock = DockStyle.Fill, IntegralHeight = false };
+    private readonly Label _templateInfo = new() { AutoSize = true, MaximumSize = new(520, 0) };
     private nint _displayNotify;
     private readonly NumericUpDown _flashMs = new() { Minimum = LanguageStyle.MinFlashMs, Maximum = LanguageStyle.MaxFlashMs, Increment = 50, Width = 70 };
     private readonly RadioButton[] _previewButtons;
@@ -106,10 +108,8 @@ internal sealed partial class MainForm : Form
 
     private void BuildLayout()
     {
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 3, Padding = new(8) };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 250));
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new(8) };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 380));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -133,32 +133,37 @@ internal sealed partial class MainForm : Form
         top.Controls.Add(_appLabel, 3, 0);
         top.Controls.Add(_pause, 4, 0);
         root.Controls.Add(top, 0, 0);
-        root.SetColumnSpan(top, 3);
 
-        root.Controls.Add(BuildLeft(), 0, 1);
-        root.Controls.Add(BuildCenter(), 1, 1);
-        root.Controls.Add(BuildRight(), 2, 1);
+        var editor = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
+        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 250));
+        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        editor.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 380));
+        editor.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        editor.Controls.Add(BuildLeft(), 0, 0);
+        editor.Controls.Add(BuildCenter(), 1, 0);
+        editor.Controls.Add(BuildRight(), 2, 0);
+        var lighting = new TabPage(S.TabLighting) { Padding = new(4) };
+        lighting.Controls.Add(editor);
+        var programs = new TabPage(S.TabPrograms) { Padding = new(8) };
+        programs.Controls.Add(BuildPrograms());
+        _tabs.TabPages.Add(lighting);
+        _tabs.TabPages.Add(programs);
+        root.Controls.Add(_tabs, 0, 1);
 
         var hint = new Label { Text = S.OnboardHint, AutoSize = true, ForeColor = SystemColors.GrayText, Padding = new(0, 6, 0, 0) };
         root.Controls.Add(hint, 0, 2);
-        root.SetColumnSpan(hint, 3);
         Controls.Add(root);
     }
 
     private TableLayoutPanel BuildLeft()
     {
-        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1 };
+        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         var profiles = new GroupBox { Text = S.Profiles, Dock = DockStyle.Fill, Padding = new(8) };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new(0, 6, 0, 0) };
-        _newMenu.Items.Add(S.NewEmpty, null, (_, _) => NewProfile(game: false));
-        _newMenu.Items.Add(S.NewGame, null, (_, _) => NewProfile(game: true));
-        Button newButton = Btn(S.NewProfile + " ▾", (_, _) => { });
-        newButton.Click += (_, _) => _newMenu.Show(newButton, new Point(0, newButton.Height));
-        buttons.Controls.Add(newButton);
+        buttons.Controls.Add(Btn(S.NewProfile, (_, _) => NewProfile()));
         buttons.Controls.Add(Btn(S.Copy, (_, _) => CopyProfile()));
         buttons.Controls.Add(Btn(S.Rename, (_, _) => RenameProfile()));
         buttons.Controls.Add(Btn(S.Delete, (_, _) => DeleteProfile()));
@@ -175,14 +180,7 @@ internal sealed partial class MainForm : Form
         flow.Controls.AddRange([_autostart, _startMinimized, _closeToTray, _blankDisplay, _blankSleep]);
         settings.Controls.Add(flow);
 
-        var apps = new GroupBox { Text = S.AppProfiles, Dock = DockStyle.Fill, Padding = new(8) };
-        var appButtons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new(0, 4, 0, 0) };
-        appButtons.Controls.Add(Btn(S.AddRule, (_, _) => AddRule()));
-        appButtons.Controls.Add(Btn(S.RemoveRule, (_, _) => RemoveRule()));
-        apps.Controls.Add(_rules);
-        apps.Controls.Add(appButtons);
-        panel.Controls.Add(apps, 0, 1);
-        panel.Controls.Add(settings, 0, 2);
+        panel.Controls.Add(settings, 0, 1);
         return panel;
     }
 
@@ -214,6 +212,76 @@ internal sealed partial class MainForm : Form
             tab.FlatAppearance.BorderSize = tab.Checked ? 3 : 1;
             tab.FlatAppearance.CheckedBackColor = tab.BackColor;
         }
+    }
+
+    /// <summary>The "Games and programs" tab: game templates and profiles bound to programs.</summary>
+    private TableLayoutPanel BuildPrograms()
+    {
+        var page = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+
+        var games = new GroupBox { Text = S.GameTemplates, Dock = DockStyle.Fill, Padding = new(10) };
+        var gamesFlow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+        gamesFlow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        gamesFlow.RowStyles.Add(new RowStyle(SizeType.Absolute, 110));
+        gamesFlow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        gamesFlow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        gamesFlow.Controls.Add(new Label { Text = S.GameTemplatesHint, AutoSize = true, MaximumSize = new(520, 0), ForeColor = SystemColors.GrayText, Padding = new(0, 0, 0, 6) });
+        foreach (GameTemplate t in GameTemplates.All) _templates.Items.Add(new TemplateItem(t));
+        _templates.SelectedIndexChanged += (_, _) => RefreshTemplate();
+        gamesFlow.Controls.Add(_templates);
+        var gameButtons = new FlowLayoutPanel { AutoSize = true, Padding = new(0, 6, 0, 6) };
+        gameButtons.Controls.Add(Btn(S.CreateProfile, (_, _) => CreateFromTemplate(bind: false)));
+        gameButtons.Controls.Add(Btn(S.CreateAndBind, (_, _) => CreateFromTemplate(bind: true)));
+        gamesFlow.Controls.Add(gameButtons);
+        gamesFlow.Controls.Add(_templateInfo);
+        games.Controls.Add(gamesFlow);
+        page.Controls.Add(games, 0, 0);
+
+        var apps = new GroupBox { Text = S.AppProfiles, Dock = DockStyle.Fill, Padding = new(10) };
+        var appsFlow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+        appsFlow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        appsFlow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        appsFlow.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        appsFlow.Controls.Add(new Label { Text = S.AppRuleHint, AutoSize = true, MaximumSize = new(520, 0), ForeColor = SystemColors.GrayText, Padding = new(0, 0, 0, 6) });
+        appsFlow.Controls.Add(_rules);
+        var appButtons = new FlowLayoutPanel { AutoSize = true, Padding = new(0, 6, 0, 0) };
+        appButtons.Controls.Add(Btn(S.AddRule, (_, _) => AddRule()));
+        appButtons.Controls.Add(Btn(S.RemoveRule, (_, _) => RemoveRule()));
+        appsFlow.Controls.Add(appButtons);
+        apps.Controls.Add(appsFlow);
+        page.Controls.Add(apps, 1, 0);
+        _templates.SelectedIndex = 0;
+        return page;
+    }
+
+    private sealed record TemplateItem(GameTemplate Template)
+    {
+        public override string ToString() => Template.Name;
+    }
+
+    private void RefreshTemplate()
+    {
+        if (_templates.SelectedItem is not TemplateItem item) return;
+        GameTemplate t = item.Template;
+        string programs = t.Programs.Count == 0 ? S.TemplateAnyProgram : string.Join(", ", t.Programs);
+        _templateInfo.Text = $"{S.TemplateInfo.GetValueOrDefault(t.Id, "")}\n\n{S.TemplatePrograms} {programs}";
+    }
+
+    private void CreateFromTemplate(bool bind)
+    {
+        if (_templates.SelectedItem is not TemplateItem item) return;
+        GameTemplate t = item.Template;
+        Profile p = t.Build(t.Id == "wasd" ? S.GameName : t.Name);
+        _app.Add(p);
+        RefreshProfiles();
+        if (bind)
+        {
+            AddRule(t.Programs.Count > 0 ? t.Programs[0] : null);
+            return;
+        }
+        _tabs.SelectedIndex = 0;
     }
 
     private TableLayoutPanel BuildCenter()
@@ -440,6 +508,7 @@ internal sealed partial class MainForm : Form
         {
             if (_caps.SelectedIndex >= 0) EditLanguage(s => s.Caps = (CapsIndication)_caps.SelectedIndex);
         };
+        _tips.SetToolTip(_extend, S.ExtendLettersTip);
         _tips.SetToolTip(_blankDisplay, S.BlankOnDisplayOffTip);
         _tips.SetToolTip(_blankSleep, S.BlankOnSleepTip);
         _blankDisplay.Checked = _app.Settings.BlankOnDisplayOff;
@@ -596,9 +665,9 @@ internal sealed partial class MainForm : Form
         public override string ToString() => Text;
     }
 
-    private void AddRule()
+    private void AddRule(string? exe = null)
     {
-        using var dialog = new AppRuleDialog(_app.RecentApps, _app.Profiles, _app.Active);
+        using var dialog = new AppRuleDialog(_app.RecentApps, _app.Profiles, _app.Active, exe);
         if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Rule is not AppRule rule) return;
         _app.Settings.AppRules.RemoveAll(r => string.Equals(r.Exe, rule.Exe, StringComparison.OrdinalIgnoreCase));
         _app.Settings.AppRules.Add(rule);
@@ -775,9 +844,9 @@ internal sealed partial class MainForm : Form
         _app.Edited();
     }
 
-    private void NewProfile(bool game)
+    private void NewProfile()
     {
-        Profile p = game ? Profile.GameTemplate(S.GameName) : new Profile { Name = S.NewProfileName };
+        var p = new Profile { Name = S.NewProfileName };
         _app.Add(p);
         RefreshProfiles();
     }
@@ -995,7 +1064,6 @@ internal sealed partial class MainForm : Form
             _tray.Dispose();
             _trayMenu.Dispose();
             _tips.Dispose();
-            _newMenu.Dispose();
             if (_displayNotify != 0)
             {
                 UnregisterPowerSettingNotification(_displayNotify);
@@ -1018,6 +1086,9 @@ internal sealed partial class MainForm : Form
         _app.Active.Groups[KeyGroup.Letters] = new(0x00, 0xE0, 0x20);
         _app.Edited();
     }
+
+    /// <summary>Snapshot aid: the Games and programs tab.</summary>
+    public void ShowProgramsTab() => _tabs.SelectedIndex = 1;
 
     /// <summary>Snapshot aid: RU letters in their own colour.</summary>
     public void DemoLanguageColors()

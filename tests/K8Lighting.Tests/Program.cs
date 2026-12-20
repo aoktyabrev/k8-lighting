@@ -582,6 +582,15 @@ namespace K8Lighting.Tests
                 Assert.Equal(new Rgb(0xFF, 0, 0), game.Keys["KeyW"], "WASD lit");
                 Assert.True(!game.Language.FlashEnabled, "no letter effect in games");
                 Assert.Equal(0, ColorQuality.PoorColors(game).Count, "game colours calm");
+                foreach (GameTemplate t in GameTemplates.All)
+                {
+                    Profile g = t.Build(t.Name);
+                    g.Normalize();
+                    Assert.Equal(0, ColorQuality.PoorColors(g).Count, $"{t.Id}: calm colours");
+                    Assert.True(g.Keys.Count >= 8 && g.Keys.Keys.All(k => KeyMap.TryGet(k, out _)), $"{t.Id}: known keys");
+                    Assert.True(!g.Language.FlashEnabled && g.Language.IndicatorEnabled, $"{t.Id}: no effects, Esc indicator kept");
+                }
+                Assert.Equal(new Rgb(0, 0xFF, 0xFF), GameTemplates.All.Single(t => t.Id == "minecraft").Build("M").Keys["Digit9"], "Minecraft hotbar 9");
             }
             finally
             {

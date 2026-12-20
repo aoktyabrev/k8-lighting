@@ -28,7 +28,8 @@ languages English, Russian and Ukrainian.
   Effects start from what the keyboard shows, so quick switches stay smooth.
 - Caps Lock can light its key or every letter key in a chosen colour.
 - Programs can have their own profile while they are in the foreground
-  (`Profiles for programs`); a game template lights WASD and the keys around it.
+  (`Games and programs` tab), with game templates for WASD games, Minecraft and
+  Half-Life that follow the games' default key bindings.
 - The lighting can go off while the screen is off or the PC sleeps (two
   settings). Locking alone keeps it on, so the keys stay readable at the
   sign-in screen; it comes back on waking, before the password is entered.

@@ -13,7 +13,7 @@ internal sealed class AppRuleDialog : Form
 
     public AppRule? Rule { get; private set; }
 
-    public AppRuleDialog(IEnumerable<string> recentApps, IReadOnlyList<Profile> profiles, Profile? suggested)
+    public AppRuleDialog(IEnumerable<string> recentApps, IReadOnlyList<Profile> profiles, Profile? suggested, string? exe = null)
     {
         Text = S.AppRuleTitle;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -25,6 +25,7 @@ internal sealed class AppRuleDialog : Form
         Padding = new(12);
 
         foreach (string app in recentApps) _exe.Items.Add(app);
+        if (exe is not null) _exe.Text = exe;
         foreach (Profile p in profiles) _profile.Items.Add(p);
         _profile.DisplayMember = nameof(Profile.Name);
         _profile.SelectedItem = suggested ?? (profiles.Count > 0 ? profiles[0] : null);

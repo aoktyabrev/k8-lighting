@@ -295,27 +295,8 @@ public sealed class Profile
         return [classic, night, contrast];
     }
 
-    /// <summary>
-    /// A start for game profiles: dark keys, WASD and the keys around it lit, the
-    /// language indicator on Esc kept, no letter effect while playing.
-    /// </summary>
-    public static Profile GameTemplate(string name)
-    {
-        var red = new Rgb(0xFF, 0x00, 0x00);
-        var orange = new Rgb(0xFF, 0x80, 0x00);
-        var yellow = new Rgb(0xFF, 0xFF, 0x00);
-        var dim = new Rgb(0x00, 0x00, 0x80);
-        var p = new Profile { Name = name, Brightness = 200 };
-        foreach (KeyGroup g in p.Groups.Keys.ToList()) p.Groups[g] = dim;
-        p.Groups[KeyGroup.Space] = orange;
-        foreach (string id in new[] { "KeyW", "KeyA", "KeyS", "KeyD" }) p.Keys[id] = red;
-        foreach (string id in new[] { "KeyQ", "KeyE", "KeyR", "KeyF", "KeyC", "KeyG", "Tab", "ShiftLeft", "ControlLeft" }) p.Keys[id] = orange;
-        foreach (string id in new[] { "Digit1", "Digit2", "Digit3", "Digit4", "Digit5" }) p.Keys[id] = yellow;
-        p.Language.ExtendLetters = false;
-        p.Language.FlashEnabled = false;
-        p.Language.Caps = CapsIndication.Key;
-        return p;
-    }
+    /// <summary>A start for game profiles: see <see cref="GameTemplates"/>.</summary>
+    public static Profile GameTemplate(string name) => GameTemplates.All[0].Build(name);
 
     /// <summary>The factory version of a built-in profile, or null for a user profile.</summary>
     public static Profile? BuiltIn(string id) => BuiltIns().FirstOrDefault(p => p.Id == id);

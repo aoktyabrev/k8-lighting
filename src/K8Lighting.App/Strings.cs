@@ -23,7 +23,12 @@ internal sealed class Strings
         AllLanguages, ScopeHint, ScopeReset, AsCommon, ScopeResetConfirm;
 
     public required string CapsLabel, CheckCaps, AppProfiles, AddRule, RemoveRule, AppRuleTitle, AppRuleProgram,
-        AppRuleProfile, AppRuleHint, Browse, BlankOnDisplayOff, BlankOnDisplayOffTip, BlankOnSleep, BlankOnSleepTip, NewEmpty, NewGame, GameName, ShownByApp;
+        AppRuleProfile, AppRuleHint, Browse, BlankOnDisplayOff, BlankOnDisplayOffTip, BlankOnSleep, BlankOnSleepTip, GameName, ShownByApp;
+
+    public required string ExtendLettersTip, TabLighting, TabPrograms, GameTemplates, GameTemplatesHint, CreateProfile, CreateAndBind,
+        TemplatePrograms, TemplateAnyProgram;
+
+    public required Dictionary<string, string> TemplateInfo;
 
     public required string Common, LanguageColor, LanguageColorHint, LettersAsLanguage, PreviewSwitch, LanguageTab;
 
@@ -55,7 +60,8 @@ internal sealed class Strings
         SelectAll = "Выбрать",
         Brightness = "Яркость",
         LanguageIndication = "Индикация языка — для всех языков",
-        ExtendLetters = "Доп. буквы RU/UA (Х Ъ Ж Э Б Ю Ё, І Ї Є) — как буквы",
+        ExtendLetters = "Доп. буквы RU/UA — как буквы",
+        ExtendLettersTip = "Клавиши, которые на RU/UA печатают буквы (Х Ъ Ж Э Б Ю Ё, І Ї Є), горят цветом букв.",
         IndicatorKey = "Клавиша-индикатор:",
         Flash = "Эффект при смене языка:",
         FlashMs = "мс",
@@ -109,6 +115,20 @@ internal sealed class Strings
         ScopeReset = "Сбросить {0} к общим",
         AsCommon = "Как для всех языков",
         ScopeResetConfirm = "Убрать все цвета, заданные только для {0}?",
+        TabLighting = "Подсветка",
+        TabPrograms = "Игры и программы",
+        GameTemplates = "Шаблоны игр",
+        GameTemplatesHint = "Профиль по раскладке клавиш игры по умолчанию. После создания его можно менять как обычный профиль на вкладке «Подсветка».",
+        CreateProfile = "Создать профиль",
+        CreateAndBind = "Создать и включать для игры…",
+        TemplatePrograms = "Программа игры:",
+        TemplateAnyProgram = "любая — укажите сами",
+        TemplateInfo = new()
+        {
+            ["wasd"] = "Общий шаблон для шутеров и экшенов. WASD — красные; Q E R F C G, Tab, Shift, Ctrl, пробел — оранжевые; 1–5 — жёлтые; остальное тёмно-синее.",
+            ["minecraft"] = "Minecraft (Java и Bedrock), управление по умолчанию. WASD — движение (красные); пробел, Shift, Ctrl — прыжок, красться, бег (оранжевые); E Q F Tab L — инвентарь, выбросить, вторая рука, игроки, достижения (жёлтые); T и / — чат и команды (зелёные); 1–9 — панель быстрого доступа (голубые); F1 F2 F3 F5 F11 (пурпурные). Java-версия запускается как javaw.exe — это имя у всех Java-программ.",
+            ["half-life"] = "Half-Life 2, управление по умолчанию. WASD (красные); пробел, Ctrl, Shift — прыжок, присесть, бег (оранжевые); E R F Q Z G — использовать, перезарядка, фонарик, прошлое оружие, зум, бросок (жёлтые); 1–6 — оружие (голубые); F6 — быстрое сохранение, F9 — загрузка (F7 — загрузка в Half-Life 1) (пурпурные).",
+        },
         Common = "Общие",
         LanguageColor = "Цвет языка:",
         LanguageColorHint = "Этим цветом горит клавиша-индикатор ({1}) на {0} и идёт эффект при переключении на {0}.",
@@ -129,8 +149,6 @@ internal sealed class Strings
         BlankOnDisplayOffTip = "Подсветка гаснет, когда Windows выключает экран, и включается вместе с ним — и на экране входа. Блокировка (Win+L) сама подсветку не гасит.",
         BlankOnSleep = "Гасить при сне компьютера",
         BlankOnSleepTip = "Подсветка гаснет перед сном и включается при пробуждении, ещё до ввода пароля.",
-        NewEmpty = "Пустой профиль",
-        NewGame = "Игровой (WASD)",
         GameName = "Игровой",
         ShownByApp = "Профиль «{0}» для {1}",
         EffectNames = ["Вспышка букв", "Двойная вспышка", "Волна от клавиши-индикатора", "Плавный переход"],
@@ -170,7 +188,8 @@ internal sealed class Strings
         SelectAll = "Select",
         Brightness = "Brightness",
         LanguageIndication = "Language indication — all languages",
-        ExtendLetters = "Extra RU/UA letters (Х Ъ Ж Э Б Ю Ё, І Ї Є) as letters",
+        ExtendLetters = "Extra RU/UA letters as letters",
+        ExtendLettersTip = "Keys that type letters in RU/UA (Х Ъ Ж Э Б Ю Ё, І Ї Є) take the Letters colour.",
         IndicatorKey = "Indicator key:",
         Flash = "Effect on a language switch:",
         FlashMs = "ms",
@@ -224,6 +243,20 @@ internal sealed class Strings
         ScopeReset = "Reset {0} to common",
         AsCommon = "As for all languages",
         ScopeResetConfirm = "Remove every colour set only for {0}?",
+        TabLighting = "Lighting",
+        TabPrograms = "Games and programs",
+        GameTemplates = "Game templates",
+        GameTemplatesHint = "A profile following the game's default key bindings. Once created it is edited like any profile on the Lighting tab.",
+        CreateProfile = "Create profile",
+        CreateAndBind = "Create and use for the game…",
+        TemplatePrograms = "Game program:",
+        TemplateAnyProgram = "any — choose it yourself",
+        TemplateInfo = new()
+        {
+            ["wasd"] = "A general template for shooters and action games. WASD red; Q E R F C G, Tab, Shift, Ctrl and Space orange; 1–5 yellow; the rest dark blue.",
+            ["minecraft"] = "Minecraft (Java and Bedrock) default controls. WASD move (red); Space, Shift, Ctrl jump, sneak, sprint (orange); E Q F Tab L inventory, drop, offhand, players, advancements (yellow); T and / chat and commands (green); 1–9 hotbar (cyan); F1 F2 F3 F5 F11 (magenta). The Java edition runs as javaw.exe, the name every Java program has.",
+            ["half-life"] = "Half-Life 2 default controls. WASD (red); Space, Ctrl, Shift jump, duck, sprint (orange); E R F Q Z G use, reload, flashlight, last weapon, zoom, throw (yellow); 1–6 weapons (cyan); F6 quick save, F9 quick load (F7 in Half-Life 1) (magenta).",
+        },
         Common = "Common",
         LanguageColor = "Language colour:",
         LanguageColorHint = "The indicator key ({1}) shows this colour in {0}, and the switch effect to {0} uses it.",
@@ -244,8 +277,6 @@ internal sealed class Strings
         BlankOnDisplayOffTip = "The lighting goes off when Windows turns the screen off and comes back with it, also at the sign-in screen. Locking (Win+L) alone keeps it on.",
         BlankOnSleep = "Turn off while the PC sleeps",
         BlankOnSleepTip = "The lighting goes off before sleep and comes back on waking, before the password is entered.",
-        NewEmpty = "Empty profile",
-        NewGame = "Game (WASD)",
         GameName = "Game",
         ShownByApp = "Profile \"{0}\" for {1}",
         EffectNames = ["Letter flash", "Double flash", "Wave from the indicator key", "Smooth change"],
