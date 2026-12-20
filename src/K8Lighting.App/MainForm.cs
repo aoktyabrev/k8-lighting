@@ -34,7 +34,8 @@ internal sealed partial class MainForm : Form
     private readonly ComboBox _caps = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 };
     private readonly Button _capsColor = new() { Width = 90, Height = 26, FlatStyle = FlatStyle.Flat, Margin = new(3) };
     private readonly ListBox _rules = new() { Dock = DockStyle.Fill, IntegralHeight = false };
-    private readonly CheckBox _blankIdle = new() { AutoSize = true, Text = S.BlankWhenIdle };
+    private readonly CheckBox _blankDisplay = new() { AutoSize = true, Text = S.BlankOnDisplayOff };
+    private readonly CheckBox _blankSleep = new() { AutoSize = true, Text = S.BlankOnSleep };
     private readonly Label _appLabel = new() { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new(12, 0, 0, 0), ForeColor = SystemColors.GrayText };
     private readonly ContextMenuStrip _newMenu = new();
     private nint _displayNotify;
@@ -165,7 +166,7 @@ internal sealed partial class MainForm : Form
 
         var settings = new GroupBox { Text = S.Settings, Dock = DockStyle.Top, AutoSize = true, Padding = new(8) };
         var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
-        flow.Controls.AddRange([_autostart, _startMinimized, _closeToTray, _blankIdle]);
+        flow.Controls.AddRange([_autostart, _startMinimized, _closeToTray, _blankDisplay, _blankSleep]);
         settings.Controls.Add(flow);
 
         var apps = new GroupBox { Text = S.AppProfiles, Dock = DockStyle.Fill, Padding = new(8) };
@@ -391,12 +392,19 @@ internal sealed partial class MainForm : Form
         {
             if (_caps.SelectedIndex >= 0) EditLanguage(s => s.Caps = (CapsIndication)_caps.SelectedIndex);
         };
-        _tips.SetToolTip(_blankIdle, S.BlankWhenIdleTip);
-        _blankIdle.Checked = _app.Settings.BlankWhenIdle;
-        _blankIdle.CheckedChanged += (_, _) =>
+        _tips.SetToolTip(_blankDisplay, S.BlankOnDisplayOffTip);
+        _tips.SetToolTip(_blankSleep, S.BlankOnSleepTip);
+        _blankDisplay.Checked = _app.Settings.BlankOnDisplayOff;
+        _blankSleep.Checked = _app.Settings.BlankOnSleep;
+        _blankDisplay.CheckedChanged += (_, _) =>
         {
-            _app.Settings.BlankWhenIdle = _blankIdle.Checked;
-            _app.SettingsEdited();
+            _app.Settings.BlankOnDisplayOff = _blankDisplay.Checked;
+            _app.BlankSettingsChanged();
+        };
+        _blankSleep.CheckedChanged += (_, _) =>
+        {
+            _app.Settings.BlankOnSleep = _blankSleep.Checked;
+            _app.BlankSettingsChanged();
         };
         _app.ShownChanged += RefreshAppLabel;
         foreach (RadioButton r in _previewButtons)
@@ -858,7 +866,7 @@ internal sealed partial class MainForm : Form
             if (setting == DisplayState && _app is not null)
             {
                 int state = Marshal.ReadInt32(m.LParam, 20); // POWERBROADCAST_SETTING.Data after Guid + DataLength
-                _app.SetBlank("display", state == 0);
+                _app.SetBlank(Controller.Display, state == 0);
             }
         }
         base.WndProc(ref m);

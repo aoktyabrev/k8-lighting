@@ -99,27 +99,44 @@ internal sealed class Controller : IDisposable
         if (_live) _capsTimer.Start();
     }
 
+    // The lock screen needs the lighting: the keys cannot be read without it.
+    // Locking alone never blanks; unlocking only clears a blank that missed its event.
     private void OnSessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs e)
     {
-        if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionLock or Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect)
-            Post(() => SetBlank("session", true));
-        else if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionUnlock or Microsoft.Win32.SessionSwitchReason.ConsoleConnect)
-            Post(() => SetBlank("session", false));
+        if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionUnlock or Microsoft.Win32.SessionSwitchReason.ConsoleConnect)
+            Post(() => SetBlank(Display, false));
     }
 
     private void OnPowerMode(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
     {
-        if (e.Mode == Microsoft.Win32.PowerModes.Suspend) Post(() => SetBlank("sleep", true));
-        else if (e.Mode == Microsoft.Win32.PowerModes.Resume) Post(() => SetBlank("sleep", false));
+        if (e.Mode == Microsoft.Win32.PowerModes.Suspend) Post(() => SetBlank(Sleep, true));
+        else if (e.Mode == Microsoft.Win32.PowerModes.Resume)
+            Post(() =>
+            {
+                // Waking turns the screen on, also at the lock screen.
+                SetBlank(Sleep, false);
+                SetBlank(Display, false);
+            });
     }
 
-    /// <summary>Turns the lighting off for <paramref name="reason"/> (lock, sleep, screen off) and back on.</summary>
+    public const string Display = "display", Sleep = "sleep";
+
+    /// <summary>Turns the lighting off for <paramref name="reason"/> (screen off, sleep) and back on.</summary>
     public void SetBlank(string reason, bool on)
     {
         bool before = _blank.Count > 0;
-        if (on && Settings.BlankWhenIdle) _blank.Add(reason);
+        bool allowed = reason == Display ? Settings.BlankOnDisplayOff : Settings.BlankOnSleep;
+        if (on && allowed) _blank.Add(reason);
         else _blank.Remove(reason);
         if ((_blank.Count > 0) != before) Update(flash: false, fadeMs: 400);
+    }
+
+    /// <summary>After the blank settings change: lift blanks that are no longer wanted.</summary>
+    public void BlankSettingsChanged()
+    {
+        if (!Settings.BlankOnDisplayOff) SetBlank(Display, false);
+        if (!Settings.BlankOnSleep) SetBlank(Sleep, false);
+        SettingsEdited();
     }
 
     public bool Blanked => _blank.Count > 0;

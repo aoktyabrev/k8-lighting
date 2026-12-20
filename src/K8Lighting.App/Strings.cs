@@ -23,7 +23,7 @@ internal sealed class Strings
         AllLanguages, ScopeHint, ScopeReset, AsCommon, ScopeResetConfirm;
 
     public required string CapsLabel, CheckCaps, AppProfiles, AddRule, RemoveRule, AppRuleTitle, AppRuleProgram,
-        AppRuleProfile, AppRuleHint, Browse, BlankWhenIdle, BlankWhenIdleTip, NewEmpty, NewGame, GameName, ShownByApp;
+        AppRuleProfile, AppRuleHint, Browse, BlankOnDisplayOff, BlankOnDisplayOffTip, BlankOnSleep, BlankOnSleepTip, NewEmpty, NewGame, GameName, ShownByApp;
 
     public required string[] EffectNames, CapsNames;
 
@@ -117,8 +117,10 @@ internal sealed class Strings
         AppRuleProfile = "Профиль:",
         AppRuleHint = "Профиль включается, пока эта программа на переднем плане, и выключается, когда вы переходите в другое окно. В списке — программы, которые недавно были активны.",
         Browse = "Обзор…",
-        BlankWhenIdle = "Гасить при блокировке и сне",
-        BlankWhenIdleTip = "Подсветка гаснет, когда Windows заблокирована, компьютер уходит в сон или выключается экран, и включается обратно.",
+        BlankOnDisplayOff = "Гасить при выключенном экране",
+        BlankOnDisplayOffTip = "Подсветка гаснет, когда Windows выключает экран, и включается вместе с ним — и на экране входа. Блокировка (Win+L) сама подсветку не гасит.",
+        BlankOnSleep = "Гасить при сне компьютера",
+        BlankOnSleepTip = "Подсветка гаснет перед сном и включается при пробуждении, ещё до ввода пароля.",
         NewEmpty = "Пустой профиль",
         NewGame = "Игровой (WASD)",
         GameName = "Игровой",
@@ -224,8 +226,10 @@ internal sealed class Strings
         AppRuleProfile = "Profile:",
         AppRuleHint = "The profile is shown while this program is in the foreground and ends when you switch to another window. The list holds programs that were active recently.",
         Browse = "Browse…",
-        BlankWhenIdle = "Turn off when locked or asleep",
-        BlankWhenIdleTip = "The lighting goes off while Windows is locked, the PC sleeps or the screen is off, and comes back afterwards.",
+        BlankOnDisplayOff = "Turn off while the screen is off",
+        BlankOnDisplayOffTip = "The lighting goes off when Windows turns the screen off and comes back with it, also at the sign-in screen. Locking (Win+L) alone keeps it on.",
+        BlankOnSleep = "Turn off while the PC sleeps",
+        BlankOnSleepTip = "The lighting goes off before sleep and comes back on waking, before the password is entered.",
         NewEmpty = "Empty profile",
         NewGame = "Game (WASD)",
         GameName = "Game",

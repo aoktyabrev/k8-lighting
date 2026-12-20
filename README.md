@@ -29,7 +29,9 @@ languages English, Russian and Ukrainian.
 - Caps Lock can light its key or every letter key in a chosen colour.
 - Programs can have their own profile while they are in the foreground
   (`Profiles for programs`); a game template lights WASD and the keys around it.
-- The lighting goes off while Windows is locked, asleep or the screen is off.
+- The lighting can go off while the screen is off or the PC sleeps (two
+  settings). Locking alone keeps it on, so the keys stay readable at the
+  sign-in screen; it comes back on waking, before the password is entered.
 - Letter keys come from the layouts installed in Windows (`ToUnicodeEx`),
   with the standard layouts as a fallback. Console windows are asked for their
   layout through the console API, as their thread does not report it.

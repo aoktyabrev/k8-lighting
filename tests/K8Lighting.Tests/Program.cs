@@ -571,7 +571,13 @@ namespace K8Lighting.Tests
                 Assert.Equal(1, back.AppRules.Count, "bad rules dropped");
                 Assert.Equal("game1", back.ProfileFor("GAME.EXE"), "file name, any case");
                 Assert.Equal(null, back.ProfileFor("other.exe"), "no rule");
-                Assert.True(back.BlankWhenIdle, "blank by default");
+                Assert.True(back.BlankOnDisplayOff && back.BlankOnSleep, "blank by default");
+                Assert.True(!File.ReadAllText(Path.Combine(folder, "settings.json")).Contains("blankWhenIdle", StringComparison.Ordinal), "old switch not written");
+                File.WriteAllText(Path.Combine(folder, "settings.json"), "{\"blankWhenIdle\": false}");
+                AppSettings old = store.LoadSettings();
+                Assert.True(!old.BlankOnDisplayOff && !old.BlankOnSleep && old.BlankWhenIdle is null, "0.4 'off' carried over");
+                File.WriteAllText(Path.Combine(folder, "settings.json"), "{\"blankWhenIdle\": true}");
+                Assert.True(store.LoadSettings().BlankOnDisplayOff, "0.4 'on' keeps defaults");
                 Profile game = Profile.GameTemplate("G");
                 Assert.Equal(new Rgb(0xFF, 0, 0), game.Keys["KeyW"], "WASD lit");
                 Assert.True(!game.Language.FlashEnabled, "no letter effect in games");

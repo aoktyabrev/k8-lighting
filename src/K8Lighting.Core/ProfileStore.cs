@@ -12,8 +12,15 @@ public sealed class AppSettings
     public bool CloseToTray { get; set; } = true;
     public bool TrayHintShown { get; set; }
 
-    /// <summary>Turn the lighting off while the session is locked, the screen is off or the PC sleeps.</summary>
-    public bool BlankWhenIdle { get; set; } = true;
+    /// <summary>Turn the lighting off while the screen is off. A locked session alone keeps it on.</summary>
+    public bool BlankOnDisplayOff { get; set; } = true;
+
+    /// <summary>Turn the lighting off while the PC goes to sleep.</summary>
+    public bool BlankOnSleep { get; set; } = true;
+
+    /// <summary>The single switch of 0.4.x; read once to carry an "off" choice over, never written.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? BlankWhenIdle { get; set; }
 
     /// <summary>Profiles shown while a program is in the foreground.</summary>
     public List<AppRule> AppRules { get; set; } = [];
@@ -115,6 +122,8 @@ public sealed class ProfileStore(string folder)
                     .Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Exe) && !string.IsNullOrWhiteSpace(r.ProfileId))
                     .Select(r => new AppRule { Exe = FileName(r.Exe.Trim()), ProfileId = r.ProfileId })
                     .Where(r => r.Exe.Length is > 0 and <= 260).ToList();
+                if (settings.BlankWhenIdle == false) settings.BlankOnDisplayOff = settings.BlankOnSleep = false;
+                settings.BlankWhenIdle = null;
                 return settings;
             }
         }
