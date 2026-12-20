@@ -22,6 +22,12 @@ public sealed class AppSettings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? BlankWhenIdle { get; set; }
 
+    /// <summary>Interface language: "en" or "ru"; null until chosen (see <see cref="ProfileStore.HasSettings"/>).</summary>
+    public string? UiLanguage { get; set; }
+
+    /// <summary>Interface languages: code and native name. English is the default.</summary>
+    public static IReadOnlyList<(string Code, string Name)> UiLanguages { get; } = [("en", "English"), ("ru", "Русский")];
+
     /// <summary>Show every setting, not only the main ones.</summary>
     public bool AdvancedMode { get; set; }
 
@@ -52,6 +58,9 @@ public sealed class ProfileStore(string folder)
     private string ProfilesFolder => Path.Combine(Folder, "profiles");
     private string SettingsPath => Path.Combine(Folder, "settings.json");
     private string HintsPath => Path.Combine(Folder, "hints.json");
+
+    /// <summary>Whether settings were saved before, i.e. this is not a first start.</summary>
+    public bool HasSettings => File.Exists(SettingsPath);
 
     /// <summary>Shortcut hints; the built-in sets when the file is missing or unreadable.</summary>
     public HintOptions LoadHints(Action<string>? warn = null)
@@ -156,6 +165,7 @@ public sealed class ProfileStore(string folder)
                 if (settings.BlankWhenIdle == false) settings.BlankOnDisplayOff = settings.BlankOnSleep = false;
                 settings.BlankWhenIdle = null;
                 settings.QuickSwitchMs = Math.Clamp(settings.QuickSwitchMs, 0, 2000);
+                if (!AppSettings.UiLanguages.Any(l => l.Code == settings.UiLanguage)) settings.UiLanguage = null;
                 return settings;
             }
         }

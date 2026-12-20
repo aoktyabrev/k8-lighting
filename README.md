@@ -20,7 +20,8 @@ without looking at the screen.
 - **System:** Windows 10 or 11, x64. There are no builds for Linux or macOS:
   the window, the HID access and the layout, program and modifier detection
   are Windows-specific.
-- **Languages:** English, Russian and Ukrainian layouts.
+- **Languages:** English, Russian and Ukrainian layouts. The window is in
+  English by default; Russian can be chosen under Settings → Language.
 
 ## Download
 

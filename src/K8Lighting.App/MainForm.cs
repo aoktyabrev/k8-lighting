@@ -47,6 +47,10 @@ internal sealed partial class MainForm : Form
     private readonly NumericUpDown _quickSwitch = new() { Minimum = 0, Maximum = 2000, Increment = 50, Width = 70 };
     private readonly FlowLayoutPanel _quickRow = new() { AutoSize = true, WrapContents = false };
     private HintsPage? _hintsPage;
+    private readonly ComboBox _uiLanguage = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100 };
+
+    /// <summary>Set when the window closed to restart the utility (e.g. after a language change).</summary>
+    public bool RestartRequested { get; private set; }
     private readonly TabControl _tabs = new() { Dock = DockStyle.Fill, Padding = new(12, 4) };
     private readonly ListBox _templates = new() { Dock = DockStyle.Fill, IntegralHeight = false };
     private readonly Label _templateInfo = new() { AutoSize = true, MaximumSize = new(520, 0) };
@@ -188,6 +192,12 @@ internal sealed partial class MainForm : Form
         var settings = new GroupBox { Text = S.Settings, Dock = DockStyle.Top, AutoSize = true, Padding = new(8) };
         var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
         flow.Controls.AddRange([_autostart, _startMinimized, _closeToTray, _blankDisplay, _blankSleep]);
+        var langRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new(0, 4, 0, 0) };
+        langRow.Controls.Add(new Label { Text = S.UiLanguage, AutoSize = true, Padding = new(0, 5, 4, 0) });
+        foreach (var (_, name) in AppSettings.UiLanguages) _uiLanguage.Items.Add(name);
+        langRow.Controls.Add(_uiLanguage);
+        _tips.SetToolTip(_uiLanguage, S.UiLanguageTip);
+        flow.Controls.Add(langRow);
         settings.Controls.Add(flow);
 
         panel.Controls.Add(settings, 0, 1);
@@ -498,6 +508,8 @@ internal sealed partial class MainForm : Form
             _app.SettingsEdited();
             ApplyAdvanced();
         };
+        _uiLanguage.SelectedIndex = Math.Max(0, AppSettings.UiLanguages.ToList().FindIndex(l => l.Code == S.Code));
+        _uiLanguage.SelectedIndexChanged += (_, _) => ChangeUiLanguage();
         _quickSwitch.Value = Math.Clamp(_app.Settings.QuickSwitchMs, 0, 2000);
         _quickSwitch.ValueChanged += (_, _) =>
         {
@@ -1011,6 +1023,20 @@ internal sealed partial class MainForm : Form
         Show();
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         Activate();
+    }
+
+    private void ChangeUiLanguage()
+    {
+        string code = AppSettings.UiLanguages[Math.Max(0, _uiLanguage.SelectedIndex)].Code;
+        if (code == _app.Settings.UiLanguage) return;
+        _app.Settings.UiLanguage = code;
+        _app.SettingsEdited();
+        _app.SaveNow();
+        if (code == S.Code || !_live) return;
+        if (MessageBox.Show(this, Strings.All.First(t => t.Code == code).RestartPrompt, S.AppName,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        RestartRequested = true;
+        ExitApp();
     }
 
     private void ExitApp()

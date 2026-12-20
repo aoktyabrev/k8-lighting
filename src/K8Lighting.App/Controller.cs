@@ -305,16 +305,24 @@ internal sealed class Controller : IDisposable
 
     private void LocalizeBuiltIns()
     {
+        // Built-in names in any interface language (or the factory English) follow the current one;
+        // a name the user typed is kept.
         Strings s = Strings.Current;
         foreach (Profile p in Profiles)
         {
-            p.Name = (p.Id, p.Name) switch
+            (string Factory, Func<Strings, string> Name)? builtIn = p.Id switch
             {
-                ("classic", "Classic") => s.ClassicName,
-                ("night", "Night") => s.NightName,
-                ("contrast", "Contrast") => s.ContrastName,
-                _ => p.Name,
+                "classic" => ("Classic", t => t.ClassicName),
+                "night" => ("Night", t => t.NightName),
+                "contrast" => ("Contrast", t => t.ContrastName),
+                _ => null,
             };
+            if (builtIn is not var (factory, name)) continue;
+            if (p.Name == factory || Strings.All.Any(t => name(t) == p.Name))
+            {
+                if (p.Name != name(s)) _dirty.Add(p);
+                p.Name = name(s);
+            }
         }
     }
 

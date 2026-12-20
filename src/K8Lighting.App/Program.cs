@@ -18,6 +18,10 @@ internal static class Program
         if (args.Length == 2 && args[0] == "--probe") return Probe(args[1]);
 
         ApplicationConfiguration.Initialize();
+        // --ui en|ru picks the interface language for this run (snapshots, checks).
+        int ui = Array.IndexOf(args, "--ui");
+        string? uiOverride = ui >= 0 && ui + 1 < args.Length ? args[ui + 1] : null;
+        Strings.Use(uiOverride);
 
         // --snapshot FILE [EN|RU|UA]: render the window to a PNG without a keyboard or saved data.
         if (args.Length >= 2 && args[0] == "--snapshot")
@@ -51,13 +55,42 @@ internal static class Program
             return 0;
         }
 
-        using var mutex = new Mutex(true, @"Local\K8Lighting", out bool first);
-        if (!first) return 0;
-        bool minimized = args.Contains("--minimized");
-        var store = new ProfileStore(data);
-        minimized |= store.LoadSettings().StartMinimized;
-        Application.Run(new MainForm(store, new WinHidProvider(), live: true, startMinimized: minimized));
+        bool restart;
+        using (var mutex = new Mutex(true, @"Local\K8Lighting", out bool first))
+        {
+            // After a restart the previous instance may still be closing.
+            if (!first && !(args.Contains("--restarted") && WaitFor(mutex))) return 0;
+            bool minimized = args.Contains("--minimized");
+            var store = new ProfileStore(data);
+            AppSettings settings = store.LoadSettings();
+            minimized |= settings.StartMinimized && !args.Contains("--restarted");
+            if (settings.UiLanguage is null)
+            {
+                // English for new users; an existing installation keeps the language it showed so far.
+                settings.UiLanguage = store.HasSettings ? Strings.SystemLanguage : "en";
+                store.SaveSettings(settings);
+            }
+            Strings.Use(uiOverride ?? settings.UiLanguage);
+            using var form = new MainForm(store, new WinHidProvider(), live: true, startMinimized: minimized);
+            Application.Run(form);
+            restart = form.RestartRequested;
+            mutex.ReleaseMutex();
+        }
+        if (restart && Environment.ProcessPath is string exe)
+            System.Diagnostics.Process.Start(exe, "--restarted");
         return 0;
+    }
+
+    private static bool WaitFor(Mutex mutex)
+    {
+        try
+        {
+            return mutex.WaitOne(TimeSpan.FromSeconds(10));
+        }
+        catch (AbandonedMutexException)
+        {
+            return true;
+        }
     }
 
     private static void SnapshotForm(Form form, string path)

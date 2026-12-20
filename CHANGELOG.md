@@ -4,6 +4,13 @@ All versions are pre-releases for the Keychron K8 RGB with the
 [keychron-k8-qmk-bluetooth](https://github.com/aoktyabrev/keychron-k8-qmk-bluetooth)
 firmware (v1.0.0-beta.3 or later), Windows 10/11 x64, USB cable.
 
+## 0.8.0
+
+- The interface is in English by default; the language (English, Russian)
+  is chosen under Settings and applies after a restart, which the utility
+  offers to do. Installations that already showed Russian keep it.
+- Built-in profile names follow the interface language.
+
 ## 0.7.0
 
 - Shortcut hints: holding Ctrl, Alt or Win past a delay lights the keys of

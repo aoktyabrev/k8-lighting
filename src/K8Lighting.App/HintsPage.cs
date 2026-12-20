@@ -456,8 +456,9 @@ internal sealed class HintsPage : TableLayoutPanel
 /// <summary>Text of the Hints tab.</summary>
 internal sealed class HintText
 {
-    public static HintText Current { get; } = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName is "ru" or "uk"
-        ? Russian() : English();
+    private static readonly Lazy<HintText> En = new(English), Ru = new(Russian);
+
+    public static HintText Current => Strings.Current.Code == "ru" ? Ru.Value : En.Value;
 
     public required string Sets, SetsTip, NewSet, Programs, ProgramsEmpty, ProgramsSome, Replace, ReplaceTip, Everywhere,
         BuiltInKept, DeleteConfirm, ResetConfirm, EditHint, ShiftOff, ShowOnKeyboard, ClearCombo, HowTitle, Enabled,
@@ -512,7 +513,7 @@ internal sealed class HintText
         Programs = "Set programs",
         ProgramsEmpty = "No programs: the set applies everywhere.",
         ProgramsSome = "The set applies while this program is in front.",
-        Replace = "Only this set, without the common ones",
+        Replace = "Replace the common sets",
         ReplaceTip = "In this program show only this set's hints, not those of common sets such as Windows.",
         Everywhere = "everywhere",
         BuiltInKept = "A built-in set cannot be deleted: uncheck it to stop using it.",

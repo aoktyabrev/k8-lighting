@@ -19,6 +19,7 @@ var tests = new (string Name, Action Body)[]
     ("hints: sets per program, Shift alone, combos", HintTests.Sets),
     ("hints: frame with others kept, dimmed or off", HintTests.Frame),
     ("hints: blink and storage", HintTests.BlinkAndStore),
+    ("settings: interface language", HintTests.UiLanguage),
     ("settings: app rules and game template", StoreTests.AppRules),
     ("profiles: per-language colours survive JSON and repair", StoreTests.PerLanguage),
     ("flash: rises, holds and returns", RenderTests.FlashCurve),
@@ -275,6 +276,29 @@ namespace K8Lighting.Tests
             Assert.Equal(new Rgb(0, 0, 0x33), HintRenderer.Apply(steady, o, Mods.Ctrl, keys)[q], "dimmed to 20%");
             o.Others = HintOthers.Keep;
             Assert.Equal(steady[q], HintRenderer.Apply(steady, o, Mods.Ctrl, keys)[q], "kept");
+        }
+
+        public static void UiLanguage()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "k8l-ui-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                var store = new ProfileStore(folder);
+                Assert.True(!store.HasSettings && store.LoadSettings().UiLanguage is null, "first start: not chosen");
+                AppSettings settings = store.LoadSettings();
+                settings.UiLanguage = "ru";
+                store.SaveSettings(settings);
+                Assert.True(store.HasSettings && store.LoadSettings().UiLanguage == "ru", "kept");
+                settings.UiLanguage = "xx";
+                store.SaveSettings(settings);
+                Assert.True(store.LoadSettings().UiLanguage is null, "unknown code dropped");
+                Assert.Equal("en", AppSettings.UiLanguages[0].Code, "English first");
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
         }
 
         public static void BlinkAndStore()

@@ -8,8 +8,21 @@ namespace K8Lighting.App;
 /// <summary>User interface text: Russian for ru/uk Windows, English otherwise.</summary>
 internal sealed class Strings
 {
-    public static Strings Current { get; } = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName is "ru" or "uk"
-        ? Russian() : English();
+    private static readonly Lazy<Strings> En = new(English), Ru = new(Russian);
+
+    /// <summary>The interface text in use; English until <see cref="Use"/> picks another.</summary>
+    public static Strings Current { get; private set; } = En.Value;
+
+    /// <summary>Selects the interface language by code ("en", "ru"). Call before any window is created.</summary>
+    public static void Use(string? code) => Current = code == "ru" ? Ru.Value : En.Value;
+
+    /// <summary>The interface language a first start would have had before English became the default.</summary>
+    public static string SystemLanguage => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName is "ru" or "uk" ? "ru" : "en";
+
+    /// <summary>Built-in profile names in every interface language, to rename them when the language changes.</summary>
+    public static IEnumerable<Strings> All => [En.Value, Ru.Value];
+
+    public required string Code, UiLanguage, UiLanguageTip, RestartPrompt;
 
     public required string AppName, Profiles, NewProfile, Copy, Rename, Delete, Import, Export, NewProfileName,
         RenamePrompt, DeleteConfirm, LastProfile, GroupColors, Selected, SelectedNone, SetColor, ResetToGroup,
@@ -115,6 +128,10 @@ internal sealed class Strings
         ScopeReset = "Сбросить {0} к общим",
         AsCommon = "Как для всех языков",
         ScopeResetConfirm = "Убрать все цвета, заданные только для {0}?",
+        Code = "ru",
+        UiLanguage = "Язык окна:",
+        UiLanguageTip = "Язык окна утилиты. Меняется после перезапуска.",
+        RestartPrompt = "Язык программы сменится после перезапуска. Перезапустить сейчас?",
         ProgramTitle = "Программа",
         TabHints = "Подсказки",
         Advanced = "Все настройки",
@@ -249,6 +266,10 @@ internal sealed class Strings
         ScopeReset = "Reset {0} to common",
         AsCommon = "As for all languages",
         ScopeResetConfirm = "Remove every colour set only for {0}?",
+        Code = "en",
+        UiLanguage = "Language:",
+        UiLanguageTip = "The language of the utility's window. Takes effect after a restart.",
+        RestartPrompt = "The language changes after a restart. Restart now?",
         ProgramTitle = "Program",
         TabHints = "Hints",
         Advanced = "All settings",
