@@ -40,7 +40,9 @@ internal sealed partial class MainForm : Form
     private readonly ToolStripMenuItem _trayPause = new();
     private readonly ToolStripMenuItem _trayProfiles = new();
     private readonly ToolTip _tips = new();
-    private readonly ColorDialog _colorDialog = new() { FullOpen = true, AnyColor = true };
+    private readonly Label _check = new() { AutoSize = true, MaximumSize = new(320, 0) };
+    private readonly Button _cleanAll = new() { AutoSize = true, Text = S.CleanAll };
+    private Button? _reset;
     private nint _trayIconHandle;
 
     public MainForm(ProfileStore store, IHidProvider hid, bool live, bool startMinimized)
@@ -137,6 +139,8 @@ internal sealed partial class MainForm : Form
         buttons.Controls.Add(Btn(S.Delete, (_, _) => DeleteProfile()));
         buttons.Controls.Add(Btn(S.Import, (_, _) => ImportProfile()));
         buttons.Controls.Add(Btn(S.Export, (_, _) => ExportProfile()));
+        _reset = Btn(S.Reset, (_, _) => ResetProfile());
+        buttons.Controls.Add(_reset);
         profiles.Controls.Add(_profiles);
         profiles.Controls.Add(buttons);
         panel.Controls.Add(profiles, 0, 0);
@@ -168,15 +172,14 @@ internal sealed partial class MainForm : Form
 
         var lang = new GroupBox { Text = S.LanguageIndication, Width = 345, AutoSize = true, Padding = new(8) };
         var langFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
-        var colors = new FlowLayoutPanel { AutoSize = true };
+        var colors = new TableLayoutPanel { AutoSize = true, ColumnCount = 3, RowCount = 2 };
         foreach (Lang l in Languages.All)
         {
             Lang current = l;
-            colors.Controls.Add(new Label { Text = Languages.Code(l), AutoSize = true, Padding = new(0, 7, 0, 0) });
+            colors.Controls.Add(new Label { Text = Languages.Code(l), AutoSize = true, Margin = new(3, 0, 3, 0) }, (int)l, 0);
             var swatch = Swatch((_, _) => PickLanguageColor(current));
-            swatch.Width = 64;
             _langButtons[l] = swatch;
-            colors.Controls.Add(swatch);
+            colors.Controls.Add(swatch, (int)l, 1);
         }
         langFlow.Controls.Add(colors);
         langFlow.Controls.Add(_extend);
@@ -192,6 +195,17 @@ internal sealed partial class MainForm : Form
         langFlow.Controls.Add(flashRow);
         lang.Controls.Add(langFlow);
         flow.Controls.Add(lang);
+
+        var check = new GroupBox { Text = S.ColorCheck, Width = 345, AutoSize = true, Padding = new(8) };
+        var checkFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        _cleanAll.Click += (_, _) =>
+        {
+            if (ColorQuality.CleanProfile(_app.Active) > 0) _app.Edited();
+        };
+        checkFlow.Controls.Add(_check);
+        checkFlow.Controls.Add(_cleanAll);
+        check.Controls.Add(checkFlow);
+        flow.Controls.Add(check);
 
         var groups = new GroupBox { Text = S.GroupColors, Width = 345, AutoSize = true, Padding = new(8) };
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true };
@@ -247,11 +261,37 @@ internal sealed partial class MainForm : Form
         return b;
     }
 
-    private static void PaintSwatch(Button b, Rgb c)
+    private void PaintSwatch(Button b, Rgb c)
     {
         b.BackColor = Color.FromArgb(c.R, c.G, c.B);
         b.ForeColor = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B > 140 ? Color.Black : Color.White;
-        b.Text = c.ToHex();
+        bool poor = ColorQuality.Rate(c) == ColorRating.Poor;
+        b.Text = poor ? "⚠ " + c.ToHex() : c.ToHex();
+        _tips.SetToolTip(b, ColorPicker.Describe(c).Text);
+    }
+
+    private void RefreshCheck()
+    {
+        Profile p = _app.Active;
+        IReadOnlyList<Rgb> poor = ColorQuality.PoorColors(p);
+        IReadOnlyList<Lang> hidden = ColorQuality.HiddenFlashes(p);
+        var lines = new List<string>();
+        if (poor.Count > 0)
+            lines.Add(string.Format(CultureInfo.CurrentCulture, S.CheckPoor, string.Join(", ", poor.Take(6).Select(c => c.ToHex()))));
+        if (hidden.Count > 0 && p.Language.FlashEnabled)
+            lines.Add(string.Format(CultureInfo.CurrentCulture, S.CheckHidden, string.Join(", ", hidden.Select(Languages.Code))));
+        _check.Text = lines.Count == 0 ? S.CheckOk : string.Join(Environment.NewLine, lines);
+        _check.ForeColor = lines.Count == 0 ? Color.FromArgb(0, 130, 60) : Color.FromArgb(190, 40, 30);
+        _cleanAll.Visible = poor.Any(ColorQuality.HasFaintTint);
+        if (_reset is not null) _reset.Enabled = Profile.BuiltIn(p.Id) is not null;
+    }
+
+    private void ResetProfile()
+    {
+        if (MessageBox.Show(this, string.Format(CultureInfo.CurrentCulture, S.ResetConfirm, _app.Active.Name), S.AppName,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        _app.ResetBuiltIn();
+        RefreshProfiles();
     }
 
     private sealed record KeyItem(Key Key)
@@ -367,6 +407,7 @@ internal sealed partial class MainForm : Form
         RefreshKeyboard();
         RefreshSelection();
         RefreshLanguage();
+        RefreshCheck();
     }
 
     private void RefreshProfiles()
@@ -447,18 +488,10 @@ internal sealed partial class MainForm : Form
 
     private bool PickColor(Rgb initial, string title, out Rgb color)
     {
-        _colorDialog.Color = Color.FromArgb(initial.R, initial.G, initial.B);
+        using var picker = new ColorPicker(title, initial);
         color = initial;
-        Text = $"{S.AppName} — {title}";
-        try
-        {
-            if (_colorDialog.ShowDialog(this) != DialogResult.OK) return false;
-        }
-        finally
-        {
-            Text = S.AppName;
-        }
-        color = new(_colorDialog.Color.R, _colorDialog.Color.G, _colorDialog.Color.B);
+        if (picker.ShowDialog(this) != DialogResult.OK) return false;
+        color = picker.Color;
         return true;
     }
 
@@ -678,7 +711,6 @@ internal sealed partial class MainForm : Form
             _tray.Dispose();
             _trayMenu.Dispose();
             _tips.Dispose();
-            _colorDialog.Dispose();
         }
         if (_trayIconHandle != 0)
         {
@@ -686,6 +718,15 @@ internal sealed partial class MainForm : Form
             _trayIconHandle = 0;
         }
         base.Dispose(disposing);
+    }
+
+    /// <summary>Snapshot aid: a profile with a white group and a faint tint, to show the colour check.</summary>
+    public void DemoWarnings()
+    {
+        _app.Active.Groups[KeyGroup.Space] = new(0xFF, 0xFF, 0xFF);
+        _app.Active.Language.Colors[Lang.Ru] = new(0xE0, 0x10, 0x10);
+        _app.Active.Groups[KeyGroup.Letters] = new(0x00, 0xE0, 0x20);
+        _app.Edited();
     }
 
     /// <summary>Renders the window into a PNG without showing it (for documentation and checks).</summary>

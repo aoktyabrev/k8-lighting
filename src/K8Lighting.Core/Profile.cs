@@ -18,9 +18,9 @@ public sealed class LanguageStyle
 
     public Dictionary<Lang, Rgb> Colors { get; set; } = new()
     {
-        [Lang.En] = new(0x00, 0xC8, 0x50),
-        [Lang.Ru] = new(0xE0, 0x10, 0x10),
-        [Lang.Ua] = new(0xFF, 0xB0, 0x00),
+        [Lang.En] = new(0x00, 0xFF, 0x00),
+        [Lang.Ru] = new(0xFF, 0x00, 0x00),
+        [Lang.Ua] = new(0xFF, 0xC0, 0x00),
     };
 
     public const int MinFlashMs = 150, MaxFlashMs = 2000;
@@ -48,16 +48,20 @@ public sealed class Profile
 
     public LanguageStyle Language { get; set; } = new();
 
+    /// <summary>
+    /// Defaults use one or two LED channels only: white and pastel colours light all
+    /// three channels in different scan slots and flicker on the K8 (see <see cref="ColorQuality"/>).
+    /// </summary>
     public static Dictionary<KeyGroup, Rgb> DefaultGroups() => new()
     {
-        [KeyGroup.Letters] = new(0xFF, 0xFF, 0xFF),
-        [KeyGroup.Numbers] = new(0x40, 0x90, 0xFF),
-        [KeyGroup.Symbols] = new(0x40, 0x90, 0xFF),
-        [KeyGroup.Function] = new(0x80, 0x40, 0xFF),
-        [KeyGroup.Modifiers] = new(0x20, 0x40, 0xA0),
-        [KeyGroup.Navigation] = new(0x00, 0xA0, 0xA0),
-        [KeyGroup.Special] = new(0xFF, 0x60, 0x00),
-        [KeyGroup.Space] = new(0xFF, 0xFF, 0xFF),
+        [KeyGroup.Letters] = new(0x00, 0x80, 0xFF),
+        [KeyGroup.Numbers] = new(0x00, 0xFF, 0xFF),
+        [KeyGroup.Symbols] = new(0x00, 0xFF, 0xFF),
+        [KeyGroup.Function] = new(0x80, 0x00, 0xFF),
+        [KeyGroup.Modifiers] = new(0x00, 0x00, 0xFF),
+        [KeyGroup.Navigation] = new(0x80, 0x00, 0xFF),
+        [KeyGroup.Special] = new(0xFF, 0x00, 0xFF),
+        [KeyGroup.Space] = new(0x00, 0x80, 0xFF),
     };
 
     public Profile Clone(bool newId = false) => new()
@@ -93,31 +97,36 @@ public sealed class Profile
             Id = "night", Name = "Night", Brightness = 90,
             Groups = new()
             {
-                [KeyGroup.Letters] = new(0xFF, 0x9A, 0x40),
-                [KeyGroup.Numbers] = new(0x80, 0x40, 0x10),
-                [KeyGroup.Symbols] = new(0x80, 0x40, 0x10),
-                [KeyGroup.Function] = new(0x30, 0x10, 0x00),
-                [KeyGroup.Modifiers] = new(0x40, 0x18, 0x00),
-                [KeyGroup.Navigation] = new(0x40, 0x18, 0x00),
-                [KeyGroup.Special] = new(0x60, 0x20, 0x00),
-                [KeyGroup.Space] = new(0xFF, 0x9A, 0x40),
+                [KeyGroup.Letters] = new(0xFF, 0x80, 0x00),
+                [KeyGroup.Numbers] = new(0xFF, 0x40, 0x00),
+                [KeyGroup.Symbols] = new(0xFF, 0x40, 0x00),
+                [KeyGroup.Function] = new(0x80, 0x00, 0x00),
+                [KeyGroup.Modifiers] = new(0x80, 0x00, 0x00),
+                [KeyGroup.Navigation] = new(0x80, 0x00, 0x00),
+                [KeyGroup.Special] = new(0xFF, 0x00, 0x00),
+                [KeyGroup.Space] = new(0xFF, 0x80, 0x00),
             },
         };
+        // Yellow would hardly differ from amber letters; a brighter yellow keeps the UA flash visible.
+        night.Language.Colors[Lang.Ua] = new(0xFF, 0xFF, 0x00);
         var contrast = new Profile
         {
             Id = "contrast", Name = "Contrast",
             Groups = new()
             {
-                [KeyGroup.Letters] = new(0x00, 0xE0, 0xFF),
-                [KeyGroup.Numbers] = new(0xFF, 0xFF, 0xFF),
-                [KeyGroup.Symbols] = new(0xFF, 0x00, 0xA0),
-                [KeyGroup.Function] = new(0x60, 0x60, 0x60),
-                [KeyGroup.Modifiers] = new(0x60, 0x60, 0x60),
-                [KeyGroup.Navigation] = new(0xFF, 0xFF, 0xFF),
-                [KeyGroup.Special] = new(0xFF, 0x00, 0xA0),
-                [KeyGroup.Space] = new(0x00, 0xE0, 0xFF),
+                [KeyGroup.Letters] = new(0x00, 0xFF, 0xFF),
+                [KeyGroup.Numbers] = new(0xFF, 0x00, 0xFF),
+                [KeyGroup.Symbols] = new(0xFF, 0x00, 0xFF),
+                [KeyGroup.Function] = new(0x00, 0x00, 0xFF),
+                [KeyGroup.Modifiers] = new(0x00, 0x00, 0xFF),
+                [KeyGroup.Navigation] = new(0xFF, 0x80, 0x00),
+                [KeyGroup.Special] = new(0xFF, 0x80, 0x00),
+                [KeyGroup.Space] = new(0x00, 0xFF, 0xFF),
             },
         };
         return [classic, night, contrast];
     }
+
+    /// <summary>The factory version of a built-in profile, or null for a user profile.</summary>
+    public static Profile? BuiltIn(string id) => BuiltIns().FirstOrDefault(p => p.Id == id);
 }

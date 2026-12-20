@@ -4,7 +4,7 @@ A Windows tray utility that drives the per-key RGB lighting of a Keychron K8
 running the custom firmware (v1.0.0-beta.3 or later) and shows the active
 input language on the keyboard.
 
-Scope of version 0.1: Windows 10/11 x64, USB cable, static colours, the
+Scope of version 0.2: Windows 10/11 x64, USB cable, static colours, the
 languages English, Russian and Ukrainian.
 
 ## What it does
@@ -21,6 +21,26 @@ languages English, Russian and Ukrainian.
     language colour.
 - Letter keys come from the layouts installed in Windows (`ToUnicodeEx`),
   with the standard layouts as a fallback.
+
+## Colours on the K8
+
+The SN32F24xB LED driver scans 6 key rows × 3 colour channels, one channel of
+one row at a time (`drivers/led/sn32/rgb_matrix_sn32f24xb.c`). By the timer
+settings in that driver a full scan repeats about 128 times a second (computed,
+not measured). The red, green and blue parts of a key therefore light at
+different moments:
+
+- one channel (red, green, blue) is the calmest;
+- two channels (yellow, cyan, magenta, orange) are usually fine;
+- three channels (white, pastels) are visibly composite and may flicker;
+- a faint tint (a channel below 1/8 of the strongest, e.g. `#E01010`) hardly
+  changes the colour but adds short, flickering pulses.
+
+The utility rates every colour (⚠ on composite ones), offers a palette of
+one- and two-channel colours, removes faint tints on request, and warns when
+a language colour is too close to the Letters colour for its flash to be seen.
+The built-in profiles use no white or composite colours; **Reset** gives a
+built-in profile its original colours back.
 
 ## How it talks to the keyboard
 
@@ -57,7 +77,7 @@ Command-line options of `K8Lighting.exe`:
 | --- | --- |
 | `--minimized` | start in the tray (used by autostart) |
 | `--probe FILE` | read-only check: interfaces, firmware, mode, letters per language |
-| `--snapshot FILE [EN\|RU\|UA]` | render the window to PNG without a keyboard or saved data |
+| `--snapshot FILE [EN\|RU\|UA\|warn\|picker]` | render the window (or the colour picker) to PNG without a keyboard or saved data |
 
 ## Layout
 

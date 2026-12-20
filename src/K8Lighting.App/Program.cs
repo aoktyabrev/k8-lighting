@@ -22,11 +22,19 @@ internal static class Program
         // --snapshot FILE [EN|RU|UA]: render the window to a PNG without a keyboard or saved data.
         if (args.Length >= 2 && args[0] == "--snapshot")
         {
-            Lang? preview = args.Length > 2 && Enum.TryParse(args[2], true, out Lang l) ? l : null;
+            string variant = args.Length > 2 ? args[2] : "";
+            if (variant == "picker")
+            {
+                using var picker = new ColorPicker("K8", new Rgb(0xE0, 0x10, 0x10));
+                SnapshotForm(picker, args[1]);
+                return 0;
+            }
+            Lang? preview = Enum.TryParse(variant, true, out Lang l) ? l : null;
             string temp = Directory.CreateTempSubdirectory("k8lighting-snapshot-").FullName;
             try
             {
                 using var form = new MainForm(new ProfileStore(temp), new NoHid(), live: false, startMinimized: true);
+                if (variant == "warn") form.DemoWarnings();
                 form.Snapshot(args[1], preview);
             }
             finally
@@ -43,6 +51,18 @@ internal static class Program
         minimized |= store.LoadSettings().StartMinimized;
         Application.Run(new MainForm(store, new WinHidProvider(), live: true, startMinimized: minimized));
         return 0;
+    }
+
+    private static void SnapshotForm(Form form, string path)
+    {
+        form.StartPosition = FormStartPosition.Manual;
+        form.Location = new Point(-32000, -32000);
+        form.Show();
+        Application.DoEvents();
+        using var bitmap = new Bitmap(form.Width, form.Height);
+        form.DrawToBitmap(bitmap, new Rectangle(0, 0, form.Width, form.Height));
+        bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+        form.Close();
     }
 
     private static int Probe(string output)

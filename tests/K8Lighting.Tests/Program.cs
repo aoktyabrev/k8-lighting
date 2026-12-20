@@ -15,6 +15,9 @@ var tests = new (string Name, Action Body)[]
     ("flash: rises, holds and returns", RenderTests.FlashCurve),
     ("flash: only letter keys change", RenderTests.FlashMask),
     ("colour parse and format", RenderTests.Colours),
+    ("colour rating: channels and faint tints", ColorTests.Rating),
+    ("colour clean-up removes faint tints only", ColorTests.Clean),
+    ("built-in profiles: calm colours, visible flashes", ColorTests.BuiltIns),
     ("protocol: SET_LEDS chunks of 15", ProtocolTests.Chunks),
     ("protocol: rejects bad replies", ProtocolTests.Replies),
     ("session: handshake reads mode and colours", SessionTests.Handshake),
@@ -119,6 +122,46 @@ namespace K8Lighting.Tests
             Assert.True(!LetterLayout.IsLetterText("'"), "apostrophe");
             Assert.True(!LetterLayout.IsLetterText(""), "empty");
             Assert.True(!LetterLayout.IsLetterText("ab"), "two letters");
+        }
+    }
+
+    internal static class ColorTests
+    {
+        public static void Rating()
+        {
+            Assert.Equal(ColorRating.Good, ColorQuality.Rate(new(0xFF, 0, 0)), "red");
+            Assert.Equal(ColorRating.Good, ColorQuality.Rate(Rgb.Black), "off");
+            Assert.Equal(ColorRating.Fair, ColorQuality.Rate(new(0xFF, 0x80, 0)), "orange");
+            Assert.Equal(ColorRating.Poor, ColorQuality.Rate(new(0xFF, 0xFF, 0xFF)), "white");
+            Assert.Equal(ColorRating.Poor, ColorQuality.Rate(new(0xE0, 0x10, 0x10)), "red with a faint tint");
+            Assert.Equal(ColorRating.Poor, ColorQuality.Rate(new(0xFF, 0x10, 0x00)), "two channels, one faint");
+            Assert.Equal(ColorRating.Fair, ColorQuality.Rate(new(0x80, 0x10, 0x00)), "dark orange is not a tint");
+        }
+
+        public static void Clean()
+        {
+            Assert.Equal(new Rgb(0xE0, 0, 0), ColorQuality.Clean(new(0xE0, 0x10, 0x10)), "tint removed");
+            Assert.Equal(new Rgb(0xFF, 0xFF, 0xFF), ColorQuality.Clean(new(0xFF, 0xFF, 0xFF)), "white kept (no tint)");
+            Assert.Equal(new Rgb(0xFF, 0x80, 0), ColorQuality.Clean(new(0xFF, 0x80, 0)), "orange kept");
+            var p = new Profile();
+            p.Groups[KeyGroup.Letters] = new(0x10, 0xF0, 0x08);
+            p.Keys["KeyA"] = new(0xFF, 0x00, 0x00);
+            Assert.Equal(1, ColorQuality.CleanProfile(p), "one colour changed");
+            Assert.Equal(new Rgb(0, 0xF0, 0), p.Groups[KeyGroup.Letters], "group cleaned");
+        }
+
+        public static void BuiltIns()
+        {
+            foreach (Profile p in Profile.BuiltIns())
+            {
+                Assert.Equal(0, ColorQuality.PoorColors(p).Count, $"{p.Id}: no composite colours");
+                Assert.Equal(0, ColorQuality.HiddenFlashes(p).Count, $"{p.Id}: every flash visible");
+            }
+            Assert.Equal(0, ColorQuality.PoorColors(new Profile()).Count, "new profile");
+            Assert.True(ColorQuality.Palette.All(c => ColorQuality.Rate(c) != ColorRating.Poor), "palette");
+            var white = new Profile();
+            white.Groups[KeyGroup.Letters] = new(0x00, 0xF0, 0x10);
+            Assert.True(ColorQuality.HiddenFlashes(white).Contains(Lang.En), "green flash on green letters is reported");
         }
     }
 

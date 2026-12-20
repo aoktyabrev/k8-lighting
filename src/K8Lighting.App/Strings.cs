@@ -18,6 +18,9 @@ internal sealed class Strings
         StartMinimized, CloseToTray, Open, Exit, TrayHint, OnboardHint, ImportFailed, SaveFailed, Language,
         ClassicName, NightName, ContrastName, CopySuffix, Ok, Cancel, KeyboardHint, ColorFor, SelectedKeys;
 
+    public required string PaletteTitle, PaletteHint, OtherColor, CleanTint, CleanAll, RatingGood, RatingFair,
+        RatingMixed, RatingTint, ColorCheck, CheckOk, CheckPoor, CheckHidden, Reset, ResetConfirm;
+
     public required Dictionary<KeyGroup, string> Groups;
 
     public string Group(KeyGroup group) => Groups[group];
@@ -78,6 +81,21 @@ internal sealed class Strings
         KeyboardHint = "Схема показывает подсветку для выбранного языка",
         ColorFor = "Цвет: {0}",
         SelectedKeys = "Выбранные клавиши",
+        PaletteTitle = "Рекомендуемые цвета",
+        PaletteHint = "Подсветка K8 зажигает красный, зелёный и синий по очереди. Цвета из одного-двух каналов выглядят чище; белый и пастельные — составные и могут мерцать.",
+        OtherColor = "Другой цвет…",
+        CleanTint = "Убрать слабую примесь",
+        CleanAll = "Убрать слабые примеси",
+        RatingGood = "✓ Один канал — самый спокойный цвет.",
+        RatingFair = "✓ Два канала — обычно без заметного мерцания.",
+        RatingMixed = "⚠ Все три канала (белый, пастель) — составной цвет, может мерцать и распадаться на цветные точки.",
+        RatingTint = "⚠ Слабая примесь другого канала почти не меняет цвет, но даёт короткие мерцающие импульсы.",
+        ColorCheck = "Проверка цветов",
+        CheckOk = "✓ Все цвета из 1–2 каналов, вспышки языков заметны.",
+        CheckPoor = "⚠ Составные цвета: {0}. На K8 они могут мерцать — лучше выбрать из палитры.",
+        CheckHidden = "⚠ Вспышка {0} плохо видна: цвет языка близок к цвету букв.",
+        Reset = "Сбросить",
+        ResetConfirm = "Вернуть профилю «{0}» исходные цвета и настройки?",
         Groups = new()
         {
             [KeyGroup.Letters] = "Буквы",
@@ -147,6 +165,21 @@ internal sealed class Strings
         KeyboardHint = "The layout shows the lighting for the chosen language",
         ColorFor = "Colour: {0}",
         SelectedKeys = "Selected keys",
+        PaletteTitle = "Recommended colours",
+        PaletteHint = "The K8 lights red, green and blue one after another. Colours of one or two channels look cleaner; white and pastels are composite and may flicker.",
+        OtherColor = "Other colour…",
+        CleanTint = "Remove the faint tint",
+        CleanAll = "Remove faint tints",
+        RatingGood = "✓ One channel — the calmest colour.",
+        RatingFair = "✓ Two channels — usually no visible flicker.",
+        RatingMixed = "⚠ All three channels (white, pastel) — composite, may flicker and break into coloured dots.",
+        RatingTint = "⚠ A faint tint of another channel hardly changes the colour but adds short flickering pulses.",
+        ColorCheck = "Colour check",
+        CheckOk = "✓ All colours use 1–2 channels; language flashes are visible.",
+        CheckPoor = "⚠ Composite colours: {0}. They may flicker on the K8 — prefer the palette.",
+        CheckHidden = "⚠ The {0} flash is hard to see: the language colour is close to the Letters colour.",
+        Reset = "Reset",
+        ResetConfirm = "Restore the original colours and settings of \"{0}\"?",
         Groups = new()
         {
             [KeyGroup.Letters] = "Letters",

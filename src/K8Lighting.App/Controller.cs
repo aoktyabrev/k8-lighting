@@ -174,6 +174,19 @@ internal sealed class Controller : IDisposable
         Activate(Profiles[Math.Clamp(index, 0, Profiles.Count - 1)]);
     }
 
+    /// <summary>Gives a built-in profile its factory colours and settings back.</summary>
+    public void ResetBuiltIn()
+    {
+        if (Profile.BuiltIn(Active.Id) is not Profile factory) return;
+        Active.Brightness = factory.Brightness;
+        Active.Groups = factory.Groups;
+        Active.Keys = factory.Keys;
+        Active.Language = factory.Language;
+        Active.Name = factory.Name;
+        LocalizeBuiltIns();
+        Edited();
+    }
+
     public void SettingsEdited()
     {
         _settingsDirty = true;
