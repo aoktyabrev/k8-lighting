@@ -18,6 +18,7 @@ var tests = new (string Name, Action Body)[]
     ("colour rating: channels and faint tints", ColorTests.Rating),
     ("colour clean-up removes faint tints only", ColorTests.Clean),
     ("built-in profiles: calm colours, visible flashes", ColorTests.BuiltIns),
+    ("built-in profiles saved by 0.1 are upgraded", ColorTests.Upgrade),
     ("protocol: SET_LEDS chunks of 15", ProtocolTests.Chunks),
     ("protocol: rejects bad replies", ProtocolTests.Replies),
     ("session: handshake reads mode and colours", SessionTests.Handshake),
@@ -150,6 +151,40 @@ namespace K8Lighting.Tests
             Assert.Equal(new Rgb(0, 0xF0, 0), p.Groups[KeyGroup.Letters], "group cleaned");
         }
 
+        public static void Upgrade()
+        {
+            string folder = Directory.CreateTempSubdirectory("k8l-upgrade-").FullName;
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(folder, "profiles"));
+                File.WriteAllText(Path.Combine(folder, "profiles", "classic.json"), UpgradeData.OldClassic);
+                var store = new ProfileStore(folder);
+                var mine = new Profile { Name = "Mine" };
+                mine.Groups[KeyGroup.Letters] = new(0xFF, 0xFF, 0xFF);
+                store.SaveProfile(mine);
+                List<Profile> loaded = store.LoadProfiles(_ => { });
+                Profile classic = loaded.Single(p => p.Id == "classic");
+                Profile user = loaded.Single(p => p.Id == mine.Id);
+                Assert.Equal(0, classic.Preset, "old file has no preset");
+                Assert.True(classic.UpgradeBuiltIn(), "old built-in upgraded");
+                Assert.Equal(Profile.BuiltIn("classic")!.Groups[KeyGroup.Letters], classic.Groups[KeyGroup.Letters], "new letters");
+                Assert.Equal(new Rgb(0xFF, 0, 0), classic.Language.Colors[Lang.Ru], "new RU colour");
+                Assert.Equal(0, ColorQuality.PoorColors(classic).Count, "no composite colours after upgrade");
+                Assert.True(!classic.UpgradeBuiltIn(), "second upgrade does nothing");
+                Assert.True(!user.UpgradeBuiltIn(), "user profile untouched");
+                Assert.Equal(new Rgb(0xFF, 0xFF, 0xFF), user.Groups[KeyGroup.Letters], "user colour kept");
+                Assert.Equal(0, classic.Clone(newId: true).Preset, "a copy is a user profile");
+                store.SaveProfile(classic);
+                Profile again = store.LoadProfiles(_ => { }).Single(p => p.Id == "classic");
+                Assert.Equal(Profile.CurrentPreset, again.Preset, "preset saved");
+                Assert.True(!again.UpgradeBuiltIn(), "saved upgrade is final");
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
         public static void BuiltIns()
         {
             foreach (Profile p in Profile.BuiltIns())
@@ -163,6 +198,14 @@ namespace K8Lighting.Tests
             white.Groups[KeyGroup.Letters] = new(0x00, 0xF0, 0x10);
             Assert.True(ColorQuality.HiddenFlashes(white).Contains(Lang.En), "green flash on green letters is reported");
         }
+    }
+
+    internal static class UpgradeData
+    {
+        // classic.json as version 0.1.0 saved it (no "preset"), with one user edit.
+        public const string OldClassic = "{\"id\":\"classic\",\"name\":\"Classic\",\"brightness\":200," +
+            "\"groups\":{\"Letters\":\"#FFFFFF\",\"Space\":\"#FFFFFF\"},\"keys\":{}," +
+            "\"language\":{\"colors\":{\"En\":\"#00C850\",\"Ru\":\"#E00000\",\"Ua\":\"#FFB000\"}}}";
     }
 
     internal static class RenderTests

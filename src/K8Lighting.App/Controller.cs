@@ -38,6 +38,9 @@ internal sealed class Controller : IDisposable
         Settings = store.LoadSettings();
         var warnings = new List<string>();
         Profiles = store.LoadProfiles(warnings.Add);
+        // Built-ins saved with older factory colours (e.g. white) get the current ones.
+        foreach (Profile p in Profiles.Where(p => p.UpgradeBuiltIn())) _dirty.Add(p);
+        if (_dirty.Count > 0) _saveTimer.Start();
         LocalizeBuiltIns();
         Active = Profiles.FirstOrDefault(p => p.Id == Settings.ActiveProfile) ?? Profiles[0];
         Engine = new LightingEngine(hid);
@@ -178,10 +181,7 @@ internal sealed class Controller : IDisposable
     public void ResetBuiltIn()
     {
         if (Profile.BuiltIn(Active.Id) is not Profile factory) return;
-        Active.Brightness = factory.Brightness;
-        Active.Groups = factory.Groups;
-        Active.Keys = factory.Keys;
-        Active.Language = factory.Language;
+        Active.ResetTo(factory);
         Active.Name = factory.Name;
         LocalizeBuiltIns();
         Edited();

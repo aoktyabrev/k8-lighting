@@ -40,7 +40,9 @@ The utility rates every colour (⚠ on composite ones), offers a palette of
 one- and two-channel colours, removes faint tints on request, and warns when
 a language colour is too close to the Letters colour for its flash to be seen.
 The built-in profiles use no white or composite colours; **Reset** gives a
-built-in profile its original colours back.
+built-in profile its original colours back. Built-in profiles saved with older
+factory colours (no `preset` version in the file) are replaced by the current
+ones at start; user profiles and copies are never changed.
 
 ## How it talks to the keyboard
 

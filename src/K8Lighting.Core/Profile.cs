@@ -49,6 +49,18 @@ public sealed class Profile
     public LanguageStyle Language { get; set; } = new();
 
     /// <summary>
+    /// For a built-in profile, the version of its factory colours; 0 for user
+    /// profiles and for built-ins saved before versions were recorded.
+    /// </summary>
+    public int Preset { get; set; }
+
+    /// <summary>
+    /// Version of the built-in colours. 2: one- and two-channel colours only,
+    /// no white (white and pastels flicker on the K8 LED scan).
+    /// </summary>
+    public const int CurrentPreset = 2;
+
+    /// <summary>
     /// Defaults use one or two LED channels only: white and pastel colours light all
     /// three channels in different scan slots and flicker on the K8 (see <see cref="ColorQuality"/>).
     /// </summary>
@@ -69,7 +81,30 @@ public sealed class Profile
         Id = newId ? Guid.NewGuid().ToString("N") : Id,
         Name = Name, Brightness = Brightness, Groups = new(Groups),
         Keys = new(Keys, StringComparer.Ordinal), Language = Language.Clone(),
+        Preset = newId ? 0 : Preset,
     };
+
+    /// <summary>
+    /// Replaces the colours and settings of a built-in profile saved with older
+    /// factory colours by the current ones. Returns true when it changed the profile.
+    /// User profiles (including copies of built-ins) are never touched.
+    /// </summary>
+    public bool UpgradeBuiltIn()
+    {
+        if (Preset >= CurrentPreset || BuiltIn(Id) is not Profile factory) return false;
+        ResetTo(factory);
+        return true;
+    }
+
+    /// <summary>Takes every setting of <paramref name="factory"/> except the identity and name.</summary>
+    public void ResetTo(Profile factory)
+    {
+        Brightness = factory.Brightness;
+        Groups = new(factory.Groups);
+        Keys = new(factory.Keys, StringComparer.Ordinal);
+        Language = factory.Language.Clone();
+        Preset = factory.Preset;
+    }
 
     /// <summary>Repairs missing entries and rejects values the editor cannot represent.</summary>
     public void Normalize()
@@ -124,6 +159,7 @@ public sealed class Profile
                 [KeyGroup.Space] = new(0x00, 0xFF, 0xFF),
             },
         };
+        foreach (Profile p in new[] { classic, night, contrast }) p.Preset = CurrentPreset;
         return [classic, night, contrast];
     }
 
