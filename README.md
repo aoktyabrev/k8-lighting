@@ -1,11 +1,54 @@
 # K8 Lighting
 
-A Windows tray utility that drives the per-key RGB lighting of a Keychron K8
-running the custom firmware (v1.0.0-beta.3 or later) and shows the active
-input language on the keyboard.
+A Windows tray utility for the **Keychron K8 RGB** running the custom firmware
+[keychron-k8-qmk-bluetooth](https://github.com/aoktyabrev/keychron-k8-qmk-bluetooth).
+It drives the per-key lighting from profiles kept on the computer and shows
+the active input language on the keyboard itself, so you know the layout
+without looking at the screen.
 
-Scope of version 0.4: Windows 10/11 x64, USB cable, static colours, the
-languages English, Russian and Ukrainian.
+![Lighting tab](docs/lighting.png)
+
+## Requirements
+
+- **Keyboard:** Keychron K8 RGB, ANSI (87 keys), with the firmware
+  [keychron-k8-qmk-bluetooth](https://github.com/aoktyabrev/keychron-k8-qmk-bluetooth)
+  v1.0.0-beta.3 or later. The utility uses that firmware's OpenRGB interface:
+  with the stock Keychron firmware or other QMK builds it does not find the
+  keyboard. White-backlight and ISO models are not supported.
+- **Connection:** USB cable. Over Bluetooth the firmware does not accept
+  lighting commands.
+- **System:** Windows 10 or 11, x64. There are no builds for Linux or macOS:
+  the window, the HID access and the layout, program and modifier detection
+  are Windows-specific.
+- **Languages:** English, Russian and Ukrainian layouts.
+
+## Download
+
+Releases: <https://github.com/aoktyabrev/k8-lighting/releases>. Each release
+has `K8Lighting.exe` (self-contained, no .NET install needed) and
+`SHA256SUMS`. Check the file, then run it; it lives in the tray:
+
+```powershell
+Get-FileHash K8Lighting.exe -Algorithm SHA256
+```
+
+The executable is not code-signed, so Windows SmartScreen may ask for
+confirmation on first start.
+
+## Privacy
+
+The utility asks Windows which keyboard layout is active, which program owns
+the window in front, and (for shortcut hints) whether Ctrl, Alt, Shift or Win
+is held. It does not read, hook or record any other key, and it sends nothing
+over the network. Settings and profiles stay in `%LOCALAPPDATA%\K8Lighting`.
+
+## Status
+
+Pre-release. Tested by the author on a K8: profiles, colours per
+language, language switching, game profiles and shortcut hints. Not yet
+confirmed: windows run as administrator, every switch effect at every
+setting, console windows other than the classic console.
+`TESTING.ru.md` is the author's test checklist (in Russian).
 
 ## What it does
 
@@ -17,7 +60,7 @@ languages English, Russian and Ukrainian.
   extension uses the Letters colour of the language.
 - Watches the keyboard layout of the window in focus. It asks Windows which
   layout is active; it does not read or hook keystrokes.
-- Shortcut hints (`Hints` tab): while Ctrl, Alt or Win is held longer than a
+- Shortcut hints (`Hints` tab, screenshot below): while Ctrl, Alt or Win is held longer than a
   delay (300 ms by default), the keys of frequent combinations light up in
   the hint colour; other keys can be kept, dimmed or turned off, and hints
   can blink instead. Sets: Windows (everywhere), PhpStorm (`phpstorm64.exe`),
@@ -49,9 +92,13 @@ languages English, Russian and Ukrainian.
   with the standard layouts as a fallback. Console windows are asked for their
   layout through the console API, as their thread does not report it.
 
+![Hints tab](docs/hints.png)
+
+![Games and programs tab](docs/games.png)
+
 ## Colours on the K8
 
-The SN32F24xB LED driver scans 6 key rows × 3 colour channels, one channel of
+The SN32F24xB LED driver of the firmware scans 6 key rows × 3 colour channels, one channel of
 one row at a time (`drivers/led/sn32/rgb_matrix_sn32f24xb.c`). By the timer
 settings in that driver a full scan repeats about 128 times a second (computed,
 not measured). The red, green and blue parts of a key therefore light at
@@ -106,7 +153,7 @@ Command-line options of `K8Lighting.exe`:
 | --- | --- |
 | `--minimized` | start in the tray (used by autostart) |
 | `--probe FILE` | read-only check: interfaces, firmware, mode, letters per language |
-| `--snapshot FILE [EN\|RU\|UA\|warn\|langs\|picker]` | render the window (or the colour picker) to PNG without a keyboard or saved data |
+| `--snapshot FILE [EN\|RU\|UA\|warn\|langs\|picker\|programs\|hints\|hints-all]` | render the window (or the colour picker) to PNG without a keyboard or saved data |
 
 ## Layout
 
@@ -120,6 +167,7 @@ Command-line options of `K8Lighting.exe`:
 ## Limitations
 
 - USB only. Over Bluetooth the firmware does not accept OpenRGB commands.
+- Windows only.
 - The utility must be running for the language indication.
 - Layouts other than EN/RU/UA leave the lighting unchanged.
 

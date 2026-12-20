@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: dotnet build K8Lighting.slnx -c Release
+      - name: Test
+        run: dotnet run --project tests/K8Lighting.Tests -c Release --no-build
+      - name: Publish
+        run: >
+          dotnet publish src/K8Lighting.App -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -p:DebugType=none -o artifacts/win-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: K8Lighting-win-x64
+          path: artifacts/win-x64/K8Lighting.exe
+          retention-days: 14
