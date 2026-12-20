@@ -43,6 +43,10 @@ internal sealed partial class MainForm : Form
     private readonly Label _check = new() { AutoSize = true, MaximumSize = new(320, 0) };
     private readonly Button _cleanAll = new() { AutoSize = true, Text = S.CleanAll };
     private Button? _reset;
+    private readonly Label _scopeHint = new() { AutoSize = true, MaximumSize = new(320, 0), ForeColor = SystemColors.GrayText };
+    private readonly Button _scopeReset = new() { AutoSize = true };
+    private readonly GroupBox _groupsBox = new() { Text = S.GroupColors, Width = 345, AutoSize = true, Padding = new(8) };
+    private readonly Button _resetKeys = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new(4, 1, 4, 1) };
     private nint _trayIconHandle;
 
     public MainForm(ProfileStore store, IHidProvider hid, bool live, bool startMinimized)
@@ -65,7 +69,7 @@ internal sealed partial class MainForm : Form
 
         _previewButtons =
         [
-            new RadioButton { Text = S.Auto, AutoSize = true, Checked = true, Tag = null },
+            new RadioButton { Text = S.AllLanguages, AutoSize = true, Checked = true, Tag = null },
             new RadioButton { Text = "EN", AutoSize = true, Tag = Lang.En },
             new RadioButton { Text = "RU", AutoSize = true, Tag = Lang.Ru },
             new RadioButton { Text = "UA", AutoSize = true, Tag = Lang.Ua },
@@ -207,14 +211,23 @@ internal sealed partial class MainForm : Form
         check.Controls.Add(checkFlow);
         flow.Controls.Add(check);
 
-        var groups = new GroupBox { Text = S.GroupColors, Width = 345, AutoSize = true, Padding = new(8) };
-        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
+        var groups = _groupsBox;
+        var groupsFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        _scopeReset.Click += (_, _) => ResetScope();
+        groupsFlow.Controls.Add(_scopeHint);
+        groupsFlow.Controls.Add(_scopeReset);
+        var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2 };
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         foreach (KeyGroup group in Enum.GetValues<KeyGroup>())
         {
             KeyGroup g = group;
             var swatch = Swatch((_, _) => PickGroupColor(g));
+            swatch.Width = 132;
+            var menu = new ContextMenuStrip();
+            menu.Items.Add(S.AsCommon, null, (_, _) => ClearGroup(g));
+            menu.Opening += (_, e) => e.Cancel = _preview is not Lang l || !_app.Active.HasGroupOverride(g, l);
+            swatch.ContextMenuStrip = menu;
             _groupButtons[group] = swatch;
             var link = new LinkLabel { Text = S.Group(group), AutoSize = true, Padding = new(0, 6, 0, 0) };
             link.LinkClicked += (_, _) => _keyboard.Select(KeysOf(g));
@@ -222,14 +235,16 @@ internal sealed partial class MainForm : Form
             grid.Controls.Add(swatch);
             grid.Controls.Add(link);
         }
-        groups.Controls.Add(grid);
+        groupsFlow.Controls.Add(grid);
+        groups.Controls.Add(groupsFlow);
         flow.Controls.Add(groups);
 
         var keys = new GroupBox { Text = S.SelectedKeys, Width = 345, AutoSize = true, Padding = new(8) };
         var keysFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.TopDown };
         var keyButtons = new FlowLayoutPanel { AutoSize = true };
         keyButtons.Controls.Add(Btn(S.SetColor, (_, _) => PickKeyColor()));
-        keyButtons.Controls.Add(Btn(S.ResetToGroup, (_, _) => ResetKeys()));
+        _resetKeys.Click += (_, _) => ResetKeys();
+        keyButtons.Controls.Add(_resetKeys);
         keysFlow.Controls.Add(_selected);
         keysFlow.Controls.Add(keyButtons);
         keys.Controls.Add(keysFlow);
@@ -340,7 +355,7 @@ internal sealed partial class MainForm : Form
             {
                 if (!r.Checked) return;
                 _preview = r.Tag as Lang?;
-                RefreshKeyboard();
+                LoadProfileIntoControls();
             };
         if (_live)
         {
@@ -390,7 +405,12 @@ internal sealed partial class MainForm : Form
         try
         {
             Profile p = _app.Active;
-            foreach (var (group, button) in _groupButtons) PaintSwatch(button, p.Groups.GetValueOrDefault(group));
+            foreach (var (group, button) in _groupButtons)
+            {
+                PaintSwatch(button, p.GroupColor(group, _preview));
+                if (_preview is Lang l && p.HasGroupOverride(group, l)) button.Text += " · " + Languages.Code(l);
+            }
+            RefreshScope();
             foreach (var (lang, button) in _langButtons) PaintSwatch(button, p.Language.Colors.GetValueOrDefault(lang));
             _brightness.Value = p.Brightness;
             _brightnessValue.Text = $"{Math.Round(p.Brightness * 100.0 / 255)}%";
@@ -495,10 +515,50 @@ internal sealed partial class MainForm : Form
         return true;
     }
 
+    private string ScopeName => _preview is Lang l ? Languages.Code(l) : S.AllLanguages;
+
+    private void RefreshScope()
+    {
+        Profile p = _app.Active;
+        if (_preview is Lang l)
+        {
+            string code = Languages.Code(l);
+            _groupsBox.Text = $"{S.GroupColors} — {code}";
+            _scopeHint.Text = string.Format(CultureInfo.CurrentCulture, S.ScopeHint, code);
+            _scopeHint.Visible = true;
+            _scopeReset.Text = string.Format(CultureInfo.CurrentCulture, S.ScopeReset, code);
+            _scopeReset.Visible = p.HasOverrides(l);
+            _resetKeys.Text = S.AsCommon;
+        }
+        else
+        {
+            _groupsBox.Text = S.GroupColors;
+            _scopeHint.Visible = _scopeReset.Visible = false;
+            _resetKeys.Text = S.ResetToGroup;
+        }
+    }
+
+    private void ResetScope()
+    {
+        if (_preview is not Lang l) return;
+        if (MessageBox.Show(this, string.Format(CultureInfo.CurrentCulture, S.ScopeResetConfirm, Languages.Code(l)), S.AppName,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        _app.Active.ClearLanguage(l);
+        _app.Edited();
+    }
+
+    private void ClearGroup(KeyGroup group)
+    {
+        if (_preview is not Lang l) return;
+        _app.Active.ClearGroup(group, l);
+        _app.Edited();
+    }
+
     private void PickGroupColor(KeyGroup group)
     {
-        if (!PickColor(_app.Active.Groups.GetValueOrDefault(group), string.Format(CultureInfo.CurrentCulture, S.ColorFor, S.Group(group)), out Rgb c)) return;
-        _app.Active.Groups[group] = c;
+        string title = $"{string.Format(CultureInfo.CurrentCulture, S.ColorFor, S.Group(group))} — {ScopeName}";
+        if (!PickColor(_app.Active.GroupColor(group, _preview), title, out Rgb c)) return;
+        _app.Active.SetGroup(group, c, _preview);
         _app.Edited();
     }
 
@@ -514,14 +574,15 @@ internal sealed partial class MainForm : Form
         if (_keyboard.Selection.Count == 0) return;
         Key first = KeyMap.Get(_keyboard.Selection.First());
         Rgb current = _app.Frame(_preview ?? _app.Language)[first.Led];
-        if (!PickColor(current, string.Format(CultureInfo.CurrentCulture, S.Selected, _keyboard.Selection.Count), out Rgb c)) return;
-        foreach (string id in _keyboard.Selection) _app.Active.Keys[id] = c;
+        string title = $"{string.Format(CultureInfo.CurrentCulture, S.Selected, _keyboard.Selection.Count)} — {ScopeName}";
+        if (!PickColor(current, title, out Rgb c)) return;
+        foreach (string id in _keyboard.Selection) _app.Active.SetKey(id, c, _preview);
         _app.Edited();
     }
 
     private void ResetKeys()
     {
-        foreach (string id in _keyboard.Selection) _app.Active.Keys.Remove(id);
+        foreach (string id in _keyboard.Selection) _app.Active.ClearKey(id, _preview);
         _app.Edited();
     }
 
@@ -726,6 +787,14 @@ internal sealed partial class MainForm : Form
         _app.Active.Groups[KeyGroup.Space] = new(0xFF, 0xFF, 0xFF);
         _app.Active.Language.Colors[Lang.Ru] = new(0xE0, 0x10, 0x10);
         _app.Active.Groups[KeyGroup.Letters] = new(0x00, 0xE0, 0x20);
+        _app.Edited();
+    }
+
+    /// <summary>Snapshot aid: RU letters in their own colour.</summary>
+    public void DemoLanguageColors()
+    {
+        _app.Active.SetGroup(KeyGroup.Letters, new(0xFF, 0x00, 0xFF), Lang.Ru);
+        _app.Active.SetKey("Space", new(0xFF, 0x00, 0xFF), Lang.Ru);
         _app.Edited();
     }
 

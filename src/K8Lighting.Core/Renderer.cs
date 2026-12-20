@@ -11,13 +11,16 @@ public static class Renderer
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(letters);
         var frame = new Rgb[KeyMap.Count];
-        Rgb letterColor = profile.Groups.GetValueOrDefault(KeyGroup.Letters);
+        Lang lang = letters.Lang;
+        Rgb letterColor = profile.GroupColor(KeyGroup.Letters, lang);
         foreach (Key key in KeyMap.Keys)
         {
-            Rgb color = profile.Keys.TryGetValue(key.Id, out Rgb own) ? own : profile.Groups.GetValueOrDefault(key.Group);
+            Rgb color = profile.KeyColor(key, lang);
             // A key that is a letter only in this language takes the Letters
             // colour; this is what makes RU/UA show more letter keys than EN.
-            if (profile.Language.ExtendLetters && key.Group != KeyGroup.Letters && letters.IsLetter(key.Id))
+            // A key colour set for this very language wins over the extension.
+            if (profile.Language.ExtendLetters && key.Group != KeyGroup.Letters && letters.IsLetter(key.Id) &&
+                profile.PerLanguage.GetValueOrDefault(lang)?.Keys.ContainsKey(key.Id) != true)
                 color = letterColor;
             frame[key.Led] = color;
         }

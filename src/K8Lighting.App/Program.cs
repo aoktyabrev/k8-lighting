@@ -35,6 +35,11 @@ internal static class Program
             {
                 using var form = new MainForm(new ProfileStore(temp), new NoHid(), live: false, startMinimized: true);
                 if (variant == "warn") form.DemoWarnings();
+                if (variant == "langs")
+                {
+                    form.DemoLanguageColors();
+                    preview = Lang.Ru;
+                }
                 form.Snapshot(args[1], preview);
             }
             finally

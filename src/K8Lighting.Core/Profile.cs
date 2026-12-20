@@ -32,6 +32,17 @@ public sealed class LanguageStyle
     };
 }
 
+/// <summary>Colours that replace the common ones of a profile for one language. Both parts are partial.</summary>
+public sealed class ColorSet
+{
+    public Dictionary<KeyGroup, Rgb> Groups { get; set; } = [];
+    public Dictionary<string, Rgb> Keys { get; set; } = new(StringComparer.Ordinal);
+
+    public bool IsEmpty => Groups.Count == 0 && Keys.Count == 0;
+
+    public ColorSet Clone() => new() { Groups = new(Groups), Keys = new(Keys, StringComparer.Ordinal) };
+}
+
 /// <summary>A static per-key lighting profile kept on the computer.</summary>
 public sealed class Profile
 {
@@ -47,6 +58,78 @@ public sealed class Profile
     public Dictionary<string, Rgb> Keys { get; set; } = new(StringComparer.Ordinal);
 
     public LanguageStyle Language { get; set; } = new();
+
+    /// <summary>Colours for one language that differ from the common ones.</summary>
+    public Dictionary<Lang, ColorSet> PerLanguage { get; set; } = [];
+
+    /// <summary>
+    /// The colour of <paramref name="key"/> in <paramref name="lang"/>, before letter
+    /// extension and the indicator. Precedence: the language's key colour, the common
+    /// key colour, the language's group colour, the common group colour.
+    /// </summary>
+    public Rgb KeyColor(Key key, Lang? lang)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ColorSet? set = Set(lang);
+        if (set is not null && set.Keys.TryGetValue(key.Id, out Rgb own)) return own;
+        if (Keys.TryGetValue(key.Id, out Rgb common)) return common;
+        return GroupColor(key.Group, lang);
+    }
+
+    /// <summary>The group colour in <paramref name="lang"/> (null: the common colour).</summary>
+    public Rgb GroupColor(KeyGroup group, Lang? lang) =>
+        Set(lang) is ColorSet set && set.Groups.TryGetValue(group, out Rgb c) ? c : Groups.GetValueOrDefault(group);
+
+    public bool HasGroupOverride(KeyGroup group, Lang lang) => Set(lang)?.Groups.ContainsKey(group) == true;
+
+    public bool HasOverrides(Lang lang) => Set(lang) is { IsEmpty: false };
+
+    private ColorSet? Set(Lang? lang) => lang is Lang l && PerLanguage.TryGetValue(l, out ColorSet? set) ? set : null;
+
+    private ColorSet Edit(Lang lang)
+    {
+        if (!PerLanguage.TryGetValue(lang, out ColorSet? set)) PerLanguage[lang] = set = new();
+        return set;
+    }
+
+    /// <summary>Sets a group colour for every language (null) or only for one.</summary>
+    public void SetGroup(KeyGroup group, Rgb color, Lang? lang)
+    {
+        if (lang is Lang l) Edit(l).Groups[group] = color;
+        else Groups[group] = color;
+    }
+
+    public void SetKey(string id, Rgb color, Lang? lang)
+    {
+        if (lang is Lang l) Edit(l).Keys[id] = color;
+        else Keys[id] = color;
+    }
+
+    /// <summary>Common scope: back to the group colour. Language scope: back to the common colour.</summary>
+    public void ClearKey(string id, Lang? lang)
+    {
+        if (lang is Lang l) Set(l)?.Keys.Remove(id);
+        else Keys.Remove(id);
+        Prune();
+    }
+
+    public void ClearGroup(KeyGroup group, Lang lang)
+    {
+        Set(lang)?.Groups.Remove(group);
+        Prune();
+    }
+
+    public void ClearLanguage(Lang lang) => PerLanguage.Remove(lang);
+
+    private void Prune()
+    {
+        foreach (Lang l in PerLanguage.Where(p => p.Value.IsEmpty).Select(p => p.Key).ToList()) PerLanguage.Remove(l);
+    }
+
+    /// <summary>Every colour stored in the profile, for checks.</summary>
+    public IEnumerable<Rgb> AllColors() =>
+        Groups.Values.Concat(Keys.Values).Concat(Language.Colors.Values)
+            .Concat(PerLanguage.Values.SelectMany(s => s.Groups.Values.Concat(s.Keys.Values)));
 
     /// <summary>
     /// For a built-in profile, the version of its factory colours; 0 for user
@@ -81,6 +164,7 @@ public sealed class Profile
         Id = newId ? Guid.NewGuid().ToString("N") : Id,
         Name = Name, Brightness = Brightness, Groups = new(Groups),
         Keys = new(Keys, StringComparer.Ordinal), Language = Language.Clone(),
+        PerLanguage = PerLanguage.ToDictionary(p => p.Key, p => p.Value.Clone()),
         Preset = newId ? 0 : Preset,
     };
 
@@ -103,6 +187,7 @@ public sealed class Profile
         Groups = new(factory.Groups);
         Keys = new(factory.Keys, StringComparer.Ordinal);
         Language = factory.Language.Clone();
+        PerLanguage = factory.PerLanguage.ToDictionary(p => p.Key, p => p.Value.Clone());
         Preset = factory.Preset;
     }
 
@@ -117,6 +202,14 @@ public sealed class Profile
         foreach (var (group, color) in DefaultGroups()) Groups.TryAdd(group, color);
         Keys = (Keys ?? []).Where(p => KeyMap.TryGet(p.Key, out _))
             .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        PerLanguage = (PerLanguage ?? []).Where(p => Enum.IsDefined(p.Key) && p.Value is not null)
+            .ToDictionary(p => p.Key, p => new ColorSet
+            {
+                Groups = (p.Value.Groups ?? []).Where(g => Enum.IsDefined(g.Key)).ToDictionary(g => g.Key, g => g.Value),
+                Keys = (p.Value.Keys ?? []).Where(k => KeyMap.TryGet(k.Key, out _))
+                    .ToDictionary(k => k.Key, k => k.Value, StringComparer.Ordinal),
+            });
+        Prune();
         Language ??= new();
         Language.Colors ??= [];
         foreach (var (lang, color) in new LanguageStyle().Colors) Language.Colors.TryAdd(lang, color);

@@ -19,7 +19,8 @@ internal sealed class Strings
         ClassicName, NightName, ContrastName, CopySuffix, Ok, Cancel, KeyboardHint, ColorFor, SelectedKeys;
 
     public required string PaletteTitle, PaletteHint, OtherColor, CleanTint, CleanAll, RatingGood, RatingFair,
-        RatingMixed, RatingTint, ColorCheck, CheckOk, CheckPoor, CheckHidden, Reset, ResetConfirm;
+        RatingMixed, RatingTint, ColorCheck, CheckOk, CheckPoor, CheckHidden, Reset, ResetConfirm,
+        AllLanguages, ScopeHint, ScopeReset, AsCommon, ScopeResetConfirm;
 
     public required Dictionary<KeyGroup, string> Groups;
 
@@ -52,7 +53,7 @@ internal sealed class Strings
         Flash = "Вспышка букв при смене языка",
         FlashMs = "мс",
         TestFlash = "Показать",
-        Preview = "Показать на схеме:",
+        Preview = "Цвета:",
         Auto = "Текущий",
         Pause = "Пауза",
         Resume = "Продолжить",
@@ -96,6 +97,11 @@ internal sealed class Strings
         CheckHidden = "⚠ Вспышка {0} плохо видна: цвет языка близок к цвету букв.",
         Reset = "Сбросить",
         ResetConfirm = "Вернуть профилю «{0}» исходные цвета и настройки?",
+        AllLanguages = "Для всех языков",
+        ScopeHint = "Цвета только для {0}. Что здесь не задано — как «Для всех языков».",
+        ScopeReset = "Сбросить {0} к общим",
+        AsCommon = "Как для всех языков",
+        ScopeResetConfirm = "Убрать все цвета, заданные только для {0}?",
         Groups = new()
         {
             [KeyGroup.Letters] = "Буквы",
@@ -136,7 +142,7 @@ internal sealed class Strings
         Flash = "Flash the letters on a language switch",
         FlashMs = "ms",
         TestFlash = "Show",
-        Preview = "Show on the layout:",
+        Preview = "Colours:",
         Auto = "Current",
         Pause = "Pause",
         Resume = "Resume",
@@ -180,6 +186,11 @@ internal sealed class Strings
         CheckHidden = "⚠ The {0} flash is hard to see: the language colour is close to the Letters colour.",
         Reset = "Reset",
         ResetConfirm = "Restore the original colours and settings of \"{0}\"?",
+        AllLanguages = "All languages",
+        ScopeHint = "Colours for {0} only. Anything not set here comes from \"All languages\".",
+        ScopeReset = "Reset {0} to common",
+        AsCommon = "As for all languages",
+        ScopeResetConfirm = "Remove every colour set only for {0}?",
         Groups = new()
         {
             [KeyGroup.Letters] = "Letters",

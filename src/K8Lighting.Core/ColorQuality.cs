@@ -62,14 +62,13 @@ public static class ColorQuality
 
     /// <summary>Distinct colours a profile uses that rate <see cref="ColorRating.Poor"/>.</summary>
     public static IReadOnlyList<Rgb> PoorColors(Profile profile) =>
-        profile.Groups.Values.Concat(profile.Keys.Values).Concat(profile.Language.Colors.Values)
-            .Where(c => Rate(c) == ColorRating.Poor).Distinct().ToList();
+        profile.AllColors().Where(c => Rate(c) == ColorRating.Poor).Distinct().ToList();
 
     /// <summary>Languages whose flash would hardly be seen on letters of the Letters colour.</summary>
     public static IReadOnlyList<Lang> HiddenFlashes(Profile profile)
     {
-        Rgb letters = profile.Groups.GetValueOrDefault(KeyGroup.Letters);
-        return profile.Language.Colors.Where(p => !Distinct(p.Value, letters)).Select(p => p.Key).OrderBy(l => l).ToList();
+        return profile.Language.Colors.Where(p => !Distinct(p.Value, profile.GroupColor(KeyGroup.Letters, p.Key)))
+            .Select(p => p.Key).OrderBy(l => l).ToList();
     }
 
     /// <summary>Cleans faint tints in every colour of the profile; returns how many colours changed.</summary>
@@ -85,6 +84,11 @@ public static class ColorQuality
         foreach (KeyGroup g in profile.Groups.Keys.ToList()) profile.Groups[g] = Fix(profile.Groups[g]);
         foreach (string k in profile.Keys.Keys.ToList()) profile.Keys[k] = Fix(profile.Keys[k]);
         foreach (Lang l in profile.Language.Colors.Keys.ToList()) profile.Language.Colors[l] = Fix(profile.Language.Colors[l]);
+        foreach (ColorSet set in profile.PerLanguage.Values)
+        {
+            foreach (KeyGroup g in set.Groups.Keys.ToList()) set.Groups[g] = Fix(set.Groups[g]);
+            foreach (string k in set.Keys.Keys.ToList()) set.Keys[k] = Fix(set.Keys[k]);
+        }
         return changed;
     }
 }

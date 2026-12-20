@@ -12,6 +12,8 @@ var tests = new (string Name, Action Body)[]
     ("frame: letters extend per language", RenderTests.Extend),
     ("frame: extension off keeps symbol colours", RenderTests.NoExtend),
     ("frame: per-key colour and indicator key", RenderTests.KeysAndIndicator),
+    ("frame: colours per language", RenderTests.PerLanguage),
+    ("profiles: per-language colours survive JSON and repair", StoreTests.PerLanguage),
     ("flash: rises, holds and returns", RenderTests.FlashCurve),
     ("flash: only letter keys change", RenderTests.FlashMask),
     ("colour parse and format", RenderTests.Colours),
@@ -256,6 +258,43 @@ namespace K8Lighting.Tests
             Assert.Equal(p.Groups[KeyGroup.Special], At(Renderer.Frame(p, LetterLayout.Standard(Lang.Ru)), "CapsLock"), "off");
         }
 
+        public static void PerLanguage()
+        {
+            Profile p = Make();
+            var red = new Rgb(0xFF, 0, 0);
+            var green = new Rgb(0, 0xFF, 0);
+            var blue = new Rgb(0, 0, 0xFF);
+            p.SetGroup(KeyGroup.Letters, red, Lang.Ru);
+            p.SetKey("KeyQ", green, Lang.Ru);
+            p.SetKey("KeyW", blue, null);
+            LetterLayout ruLetters = LetterLayout.Standard(Lang.Ru);
+            Rgb[] en = Renderer.Frame(p, LetterLayout.Standard(Lang.En));
+            Rgb[] ru = Renderer.Frame(p, ruLetters);
+            Assert.Equal(Letter, At(en, "KeyA"), "EN keeps the common letters");
+            Assert.Equal(red, At(ru, "KeyA"), "RU letters");
+            Assert.Equal(red, At(ru, "BracketLeft"), "RU extension uses the RU letters colour");
+            Assert.Equal(green, At(ru, "KeyQ"), "RU key colour");
+            Assert.Equal(blue, At(ru, "KeyW"), "common key colour beats the RU group colour");
+            Assert.Equal(blue, At(en, "KeyW"), "common key colour in EN");
+            p.SetKey("BracketLeft", blue, Lang.Ru);
+            Assert.Equal(blue, At(Renderer.Frame(p, ruLetters), "BracketLeft"), "RU key colour beats the extension");
+            Assert.True(p.HasOverrides(Lang.Ru) && !p.HasOverrides(Lang.En), "overrides tracked");
+            p.ClearKey("KeyQ", Lang.Ru);
+            Assert.Equal(red, At(Renderer.Frame(p, ruLetters), "KeyQ"), "RU key back to the RU group");
+            p.SetGroup(KeyGroup.Letters, Letter, Lang.Ru);
+            p.ClearLanguage(Lang.Ru);
+            Assert.True(!p.HasOverrides(Lang.Ru), "RU cleared");
+            Assert.Equal(Letter, At(Renderer.Frame(p, ruLetters), "KeyA"), "RU back to common");
+            var q = new Profile();
+            q.SetGroup(KeyGroup.Letters, q.Language.Colors[Lang.Ua], Lang.Ua);
+            Assert.True(ColorQuality.HiddenFlashes(q).SequenceEqual([Lang.Ua]), "UA flash hidden on UA letters");
+            q.SetGroup(KeyGroup.Space, new(0xFF, 0xFF, 0xFF), Lang.En);
+            Assert.Equal(1, ColorQuality.PoorColors(q).Count, "white in EN colours is reported");
+            q.SetGroup(KeyGroup.Numbers, new(0xE0, 0x10, 0x00), Lang.En);
+            Assert.Equal(1, ColorQuality.CleanProfile(q), "per-language tint cleaned");
+            Assert.Equal(2, q.Clone(newId: true).PerLanguage.Count, "copy keeps per-language colours (UA, EN)");
+        }
+
         public static void FlashCurve()
         {
             var f = new Flash(new bool[87], new(255, 0, 0), 400);
@@ -407,6 +446,32 @@ namespace K8Lighting.Tests
     internal static class StoreTests
     {
         private static string TempFolder() => Directory.CreateTempSubdirectory("k8lighting-").FullName;
+
+        public static void PerLanguage()
+        {
+            string folder = TempFolder();
+            try
+            {
+                var store = new ProfileStore(folder);
+                var p = new Profile { Name = "Langs" };
+                p.SetGroup(KeyGroup.Letters, new(0xFF, 0, 0), Lang.Ru);
+                p.SetKey("KeyA", new(0, 0, 0xFF), Lang.Ua);
+                store.SaveProfile(p);
+                Profile back = store.LoadProfiles().Single();
+                Assert.Equal(new Rgb(0xFF, 0, 0), back.GroupColor(KeyGroup.Letters, Lang.Ru), "RU group");
+                Assert.Equal(new Rgb(0, 0, 0xFF), back.KeyColor(KeyMap.Get("KeyA"), Lang.Ua), "UA key");
+                Assert.True(!back.HasOverrides(Lang.En), "EN has none");
+                File.WriteAllText(Path.Combine(folder, "profiles", back.Id + ".json"),
+                    "{\"id\":\"" + back.Id + "\",\"name\":\"X\",\"perLanguage\":{\"Ru\":{\"keys\":{\"Nope\":\"#FF0000\"}},\"En\":{\"groups\":{\"Letters\":\"#00FF00\"}}}}");
+                Profile repaired = store.LoadProfiles().Single();
+                Assert.True(!repaired.HasOverrides(Lang.Ru), "unknown key dropped, empty set removed");
+                Assert.Equal(new Rgb(0, 0xFF, 0), repaired.GroupColor(KeyGroup.Letters, Lang.En), "EN group kept");
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
 
         public static void RoundTrip()
         {
