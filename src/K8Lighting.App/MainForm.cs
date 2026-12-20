@@ -22,7 +22,13 @@ internal sealed partial class MainForm : Form
     private readonly Label _language = new() { AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font("Segoe UI", 11f, FontStyle.Bold), Padding = new(6, 2, 6, 2), Margin = new(16, 0, 0, 0) };
     private readonly Button _pause = new() { AutoSize = true, Anchor = AnchorStyles.Right };
     private readonly Dictionary<KeyGroup, Button> _groupButtons = [];
-    private readonly Dictionary<Lang, Button> _langButtons = [];
+    private readonly GroupBox _indicationBox = new() { Text = S.LanguageIndication, Width = 345, AutoSize = true, Padding = new(8) };
+    private readonly GroupBox _langBox = new() { Width = 345, AutoSize = true, Padding = new(8) };
+    private readonly GroupBox _brightBox = new() { Text = S.Brightness, Width = 345, Height = 90, Padding = new(8) };
+    private readonly Button _langColor = new() { Width = 132, Height = 26, FlatStyle = FlatStyle.Flat, Margin = new(3) };
+    private readonly Label _langHint = new() { AutoSize = true, MaximumSize = new(320, 0), ForeColor = SystemColors.GrayText };
+    private readonly CheckBox _lettersAsLang = new() { AutoSize = true };
+    private readonly Button _langPreview = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new(4, 1, 4, 1) };
     private readonly Label _selected = new() { AutoSize = true, MaximumSize = new(300, 0) };
     private readonly TrackBar _brightness = new() { Minimum = 0, Maximum = 255, TickFrequency = 32, Dock = DockStyle.Top, Height = 36 };
     private readonly Label _brightnessValue = new() { AutoSize = true };
@@ -78,10 +84,10 @@ internal sealed partial class MainForm : Form
 
         _previewButtons =
         [
-            new RadioButton { Text = S.AllLanguages, AutoSize = true, Checked = true, Tag = null },
-            new RadioButton { Text = "EN", AutoSize = true, Tag = Lang.En },
-            new RadioButton { Text = "RU", AutoSize = true, Tag = Lang.Ru },
-            new RadioButton { Text = "UA", AutoSize = true, Tag = Lang.Ua },
+            ScopeTab(S.Common, null),
+            ScopeTab("EN", Lang.En),
+            ScopeTab("RU", Lang.Ru),
+            ScopeTab("UA", Lang.Ua),
         ];
 
         _ = Handle; // events may arrive before the window is shown
@@ -180,13 +186,43 @@ internal sealed partial class MainForm : Form
         return panel;
     }
 
+    private Font? _tabFont, _tabFontBold;
+
+    private static RadioButton ScopeTab(string text, Lang? lang)
+    {
+        var tab = new RadioButton
+        {
+            Text = text, Tag = lang, Checked = lang is null, Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat,
+            TextAlign = ContentAlignment.MiddleCenter, Size = new(lang is null ? 110 : 70, 30), Margin = new(2, 0, 2, 0),
+        };
+        tab.FlatAppearance.BorderSize = 1;
+        return tab;
+    }
+
+    /// <summary>Paints the scope tabs: a language tab carries its colour, the chosen tab is framed.</summary>
+    private void PaintTabs()
+    {
+        foreach (RadioButton tab in _previewButtons)
+        {
+            Rgb c = tab.Tag is Lang l ? _app.Active.Language.Colors.GetValueOrDefault(l) : new Rgb(0xF0, 0xF0, 0xF0);
+            tab.BackColor = Color.FromArgb(c.R, c.G, c.B);
+            tab.ForeColor = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B > 140 ? Color.Black : Color.White;
+            _tabFont ??= new Font(Font, FontStyle.Regular);
+            _tabFontBold ??= new Font(Font, FontStyle.Bold);
+            tab.Font = tab.Checked ? _tabFontBold : _tabFont;
+            tab.FlatAppearance.BorderColor = tab.Checked ? Color.Black : Color.Silver;
+            tab.FlatAppearance.BorderSize = tab.Checked ? 3 : 1;
+            tab.FlatAppearance.CheckedBackColor = tab.BackColor;
+        }
+    }
+
     private TableLayoutPanel BuildCenter()
     {
         var panel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, Padding = new(6, 0, 6, 0) };
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var preview = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, WrapContents = false };
-        preview.Controls.Add(new Label { Text = S.Preview, AutoSize = true, Padding = new(0, 5, 4, 0) });
+        preview.Controls.Add(new Label { Text = S.Preview, AutoSize = true, Padding = new(0, 7, 4, 0) });
         preview.Controls.AddRange(_previewButtons);
         panel.Controls.Add(preview, 0, 0);
         panel.Controls.Add(_keyboard, 0, 1);
@@ -197,18 +233,30 @@ internal sealed partial class MainForm : Form
     {
         var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
 
-        var lang = new GroupBox { Text = S.LanguageIndication, Width = 345, AutoSize = true, Padding = new(8) };
-        var langFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
-        var colors = new TableLayoutPanel { AutoSize = true, ColumnCount = 3, RowCount = 2 };
-        foreach (Lang l in Languages.All)
+        // Per-language settings, shown on a language tab.
+        var perLang = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        var colorRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        colorRow.Controls.Add(new Label { Text = S.LanguageColor, AutoSize = true, Padding = new(0, 7, 4, 0) });
+        _langColor.FlatAppearance.BorderColor = Color.Gray;
+        _langColor.Click += (_, _) =>
         {
-            Lang current = l;
-            colors.Controls.Add(new Label { Text = Languages.Code(l), AutoSize = true, Margin = new(3, 0, 3, 0) }, (int)l, 0);
-            var swatch = Swatch((_, _) => PickLanguageColor(current));
-            _langButtons[l] = swatch;
-            colors.Controls.Add(swatch, (int)l, 1);
-        }
-        langFlow.Controls.Add(colors);
+            if (_preview is Lang l) PickLanguageColor(l);
+        };
+        colorRow.Controls.Add(_langColor);
+        perLang.Controls.Add(colorRow);
+        perLang.Controls.Add(_langHint);
+        _lettersAsLang.CheckedChanged += (_, _) => LettersAsLanguage();
+        perLang.Controls.Add(_lettersAsLang);
+        _langPreview.Click += (_, _) =>
+        {
+            if (_preview is Lang l) _app.PreviewSwitch(l);
+        };
+        perLang.Controls.Add(_langPreview);
+        _langBox.Controls.Add(perLang);
+        flow.Controls.Add(_langBox);
+
+        var lang = _indicationBox;
+        var langFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
         langFlow.Controls.Add(_extend);
         var indicatorRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         indicatorRow.Controls.Add(_indicator);
@@ -283,7 +331,7 @@ internal sealed partial class MainForm : Form
         keys.Controls.Add(keysFlow);
         flow.Controls.Add(keys);
 
-        var bright = new GroupBox { Text = S.Brightness, Width = 345, Height = 90, Padding = new(8) };
+        var bright = _brightBox;
         _brightnessValue.Dock = DockStyle.Top;
         bright.Controls.Add(_brightness);
         bright.Controls.Add(_brightnessValue);
@@ -468,7 +516,14 @@ internal sealed partial class MainForm : Form
                 if (_preview is Lang l && p.HasGroupOverride(group, l)) button.Text += " · " + Languages.Code(l);
             }
             RefreshScope();
-            foreach (var (lang, button) in _langButtons) PaintSwatch(button, p.Language.Colors.GetValueOrDefault(lang));
+            if (_preview is Lang current)
+            {
+                Rgb langColor = p.Language.Colors.GetValueOrDefault(current);
+                PaintSwatch(_langColor, langColor);
+                _lettersAsLang.Checked = p.HasGroupOverride(KeyGroup.Letters, current) &&
+                    p.GroupColor(KeyGroup.Letters, current) == langColor;
+            }
+            PaintTabs();
             _brightness.Value = p.Brightness;
             _brightnessValue.Text = $"{Math.Round(p.Brightness * 100.0 / 255)}%";
             _extend.Checked = p.Language.ExtendLetters;
@@ -643,6 +698,10 @@ internal sealed partial class MainForm : Form
             _scopeReset.Text = string.Format(CultureInfo.CurrentCulture, S.ScopeReset, code);
             _scopeReset.Visible = p.HasOverrides(l);
             _resetKeys.Text = S.AsCommon;
+            _langBox.Text = string.Format(CultureInfo.CurrentCulture, S.LanguageTab, code);
+            _langHint.Text = string.Format(CultureInfo.CurrentCulture, S.LanguageColorHint, code, KeyboardView.CapLabel(KeyMap.TryGet(p.Language.IndicatorKey, out Key k) ? k : KeyMap.Get("Escape")));
+            _lettersAsLang.Text = string.Format(CultureInfo.CurrentCulture, S.LettersAsLanguage, code);
+            _langPreview.Text = string.Format(CultureInfo.CurrentCulture, S.PreviewSwitch, code);
         }
         else
         {
@@ -650,6 +709,10 @@ internal sealed partial class MainForm : Form
             _scopeHint.Visible = _scopeReset.Visible = false;
             _resetKeys.Text = S.ResetToGroup;
         }
+        bool common = _preview is null;
+        _langBox.Visible = !common;
+        _indicationBox.Visible = common;
+        _brightBox.Visible = common;
     }
 
     private void ResetScope()
@@ -679,8 +742,20 @@ internal sealed partial class MainForm : Form
     private void PickLanguageColor(Lang lang)
     {
         if (!PickColor(_app.Active.Language.Colors.GetValueOrDefault(lang), string.Format(CultureInfo.CurrentCulture, S.ColorFor, Languages.Code(lang)), out Rgb c)) return;
+        bool linked = _app.Active.HasGroupOverride(KeyGroup.Letters, lang) &&
+            _app.Active.GroupColor(KeyGroup.Letters, lang) == _app.Active.Language.Colors.GetValueOrDefault(lang);
         _app.Active.Language.Colors[lang] = c;
-        _app.Edited(flash: lang == _app.Language && _app.Active.Language.FlashEnabled);
+        if (linked) _app.Active.SetGroup(KeyGroup.Letters, c, lang);
+        _app.Edited();
+    }
+
+    /// <summary>"Letters in the language colour": the language's Letters colour follows its language colour.</summary>
+    private void LettersAsLanguage()
+    {
+        if (_updating || _preview is not Lang lang) return;
+        if (_lettersAsLang.Checked) _app.Active.SetGroup(KeyGroup.Letters, _app.Active.Language.Colors.GetValueOrDefault(lang), lang);
+        else _app.Active.ClearGroup(KeyGroup.Letters, lang);
+        _app.Edited();
     }
 
     private void PickKeyColor()

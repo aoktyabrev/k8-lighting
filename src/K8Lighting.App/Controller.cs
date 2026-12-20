@@ -24,6 +24,8 @@ internal sealed class Controller : IDisposable
     private Profile? _appProfile;
     private Scene? _lastScene;
     private long _lastSwitch;
+    private Lang? _previewLang;
+    private readonly System.Windows.Forms.Timer _previewTimer = new();
 
     /// <summary>The profile on the keyboard: the program's profile while one applies, else the chosen one.</summary>
     public Profile Shown => _appProfile ?? Active;
@@ -72,6 +74,12 @@ internal sealed class Controller : IDisposable
         });
         _live = live;
         _saveTimer.Tick += (_, _) => SaveNow();
+        _previewTimer.Tick += (_, _) =>
+        {
+            _previewTimer.Stop();
+            _previewLang = null;
+            Update(flash: false, fadeMs: 300);
+        };
         if (live)
         {
             _monitor = new LayoutMonitor();
@@ -220,6 +228,11 @@ internal sealed class Controller : IDisposable
 
     private void OnLayout(Lang lang, nint hkl)
     {
+        if (_previewLang is not null)
+        {
+            _previewTimer.Stop();
+            _previewLang = null;
+        }
         _letters[lang] = WindowsLetters.Resolve(lang, hkl);
         bool changed = lang != Language;
         Language = lang;
@@ -238,7 +251,7 @@ internal sealed class Controller : IDisposable
     {
         long now = Stopwatch.GetTimestamp();
         Profile shown = Shown;
-        LetterLayout letters = Letters(Language);
+        LetterLayout letters = Letters(_previewLang ?? Language);
         Rgb[] steady = Blanked ? new Rgb[KeyMap.Count] : Renderer.Frame(shown, letters, CapsLock);
         Effect? effect = null;
         if (flash && !Blanked)
@@ -253,6 +266,20 @@ internal sealed class Controller : IDisposable
         Rgb[]? from = _lastScene?.Render(now);
         _lastScene = new Scene(steady, shown.Brightness, effect, now, effect is null ? null : from);
         Engine.Show(_lastScene);
+    }
+
+    /// <summary>
+    /// Shows on the keyboard the switch to <paramref name="lang"/> with the current
+    /// profile's effect, holds it briefly, then returns to the active language.
+    /// </summary>
+    public void PreviewSwitch(Lang lang)
+    {
+        _previewTimer.Stop();
+        _previewLang = lang;
+        _lastSwitch = 0;
+        Update(flash: true);
+        _previewTimer.Interval = Math.Max(Shown.Language.FlashMs, 150) + 1500;
+        _previewTimer.Start();
     }
 
     /// <summary>Call after changing <see cref="Active"/>; applies it and saves it shortly.</summary>
@@ -359,6 +386,7 @@ internal sealed class Controller : IDisposable
             Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerMode;
         }
         _capsTimer.Dispose();
+        _previewTimer.Dispose();
         _monitor?.Dispose();
         SaveNow();
         _saveTimer.Dispose();
