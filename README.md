@@ -4,7 +4,7 @@ A Windows tray utility that drives the per-key RGB lighting of a Keychron K8
 running the custom firmware (v1.0.0-beta.3 or later) and shows the active
 input language on the keyboard.
 
-Scope of version 0.3: Windows 10/11 x64, USB cable, static colours, the
+Scope of version 0.4: Windows 10/11 x64, USB cable, static colours, the
 languages English, Russian and Ukrainian.
 
 ## What it does
@@ -23,8 +23,16 @@ languages English, Russian and Ukrainian.
   - the letter keys flash once in the language colour;
   - an indicator key (Esc by default, any key can be chosen) stays in the
     language colour.
+- The switch can run one of four effects: a letter flash, a double flash, a
+  wave of the language colour from the indicator key, or a smooth change.
+  Effects start from what the keyboard shows, so quick switches stay smooth.
+- Caps Lock can light its key or every letter key in a chosen colour.
+- Programs can have their own profile while they are in the foreground
+  (`Profiles for programs`); a game template lights WASD and the keys around it.
+- The lighting goes off while Windows is locked, asleep or the screen is off.
 - Letter keys come from the layouts installed in Windows (`ToUnicodeEx`),
-  with the standard layouts as a fallback.
+  with the standard layouts as a fallback. Console windows are asked for their
+  layout through the console API, as their thread does not report it.
 
 ## Colours on the K8
 

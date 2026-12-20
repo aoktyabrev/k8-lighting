@@ -18,6 +18,25 @@ internal sealed class Controller : IDisposable
     private readonly Dictionary<Lang, LetterLayout> _letters = [];
     private readonly HashSet<Profile> _dirty = [];
     private bool _settingsDirty;
+    private readonly System.Windows.Forms.Timer _capsTimer = new() { Interval = 100 };
+    private readonly HashSet<string> _blank = new(StringComparer.Ordinal);
+    private readonly bool _live;
+    private Profile? _appProfile;
+    private Scene? _lastScene;
+    private long _lastSwitch;
+
+    /// <summary>The profile on the keyboard: the program's profile while one applies, else the chosen one.</summary>
+    public Profile Shown => _appProfile ?? Active;
+
+    /// <summary>The program whose rule chose <see cref="Shown"/>, or null.</summary>
+    public string? AppProfileFor { get; private set; }
+
+    public bool CapsLock { get; private set; }
+
+    /// <summary>Programs recently in the foreground (file names, newest first), for adding rules.</summary>
+    public List<string> RecentApps { get; } = [];
+
+    public event Action? ShownChanged;
 
     public ProfileStore Store { get; }
     public AppSettings Settings { get; }
@@ -47,14 +66,21 @@ internal sealed class Controller : IDisposable
         Engine.StatusChanged += status => Post(() => StatusChanged?.Invoke(status));
         Engine.BrightnessChangedOnKeyboard += value => Post(() =>
         {
-            Active.Brightness = value;
+            Shown.Brightness = value;
+            _dirty.Add(Shown);
             Edited(flash: false);
         });
+        _live = live;
         _saveTimer.Tick += (_, _) => SaveNow();
         if (live)
         {
             _monitor = new LayoutMonitor();
             _monitor.Changed += (lang, hkl) => Post(() => OnLayout(lang, hkl));
+            _monitor.AppChanged += app => Post(() => OnApp(app));
+            CapsLock = Control.IsKeyLocked(Keys.CapsLock);
+            _capsTimer.Tick += (_, _) => SetCaps(Control.IsKeyLocked(Keys.CapsLock));
+            Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerMode;
             nint hkl = LayoutMonitor.Current();
             if (Languages.FromHkl(hkl) is Lang lang)
             {
@@ -70,6 +96,68 @@ internal sealed class Controller : IDisposable
         Update(flash: false);
         Engine.Start();
         _monitor?.Start();
+        if (_live) _capsTimer.Start();
+    }
+
+    private void OnSessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs e)
+    {
+        if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionLock or Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect)
+            Post(() => SetBlank("session", true));
+        else if (e.Reason is Microsoft.Win32.SessionSwitchReason.SessionUnlock or Microsoft.Win32.SessionSwitchReason.ConsoleConnect)
+            Post(() => SetBlank("session", false));
+    }
+
+    private void OnPowerMode(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == Microsoft.Win32.PowerModes.Suspend) Post(() => SetBlank("sleep", true));
+        else if (e.Mode == Microsoft.Win32.PowerModes.Resume) Post(() => SetBlank("sleep", false));
+    }
+
+    /// <summary>Turns the lighting off for <paramref name="reason"/> (lock, sleep, screen off) and back on.</summary>
+    public void SetBlank(string reason, bool on)
+    {
+        bool before = _blank.Count > 0;
+        if (on && Settings.BlankWhenIdle) _blank.Add(reason);
+        else _blank.Remove(reason);
+        if ((_blank.Count > 0) != before) Update(flash: false, fadeMs: 400);
+    }
+
+    public bool Blanked => _blank.Count > 0;
+
+    private void SetCaps(bool on)
+    {
+        if (on == CapsLock) return;
+        CapsLock = on;
+        if (Shown.Language.Caps != CapsIndication.Off) Update(flash: false, fadeMs: 120);
+    }
+
+    private void OnApp(string? app)
+    {
+        string self = ProfileStore.FileName(Environment.ProcessPath ?? "");
+        if (app is not null && !string.Equals(app, self, StringComparison.OrdinalIgnoreCase))
+        {
+            RecentApps.RemoveAll(a => string.Equals(a, app, StringComparison.OrdinalIgnoreCase));
+            RecentApps.Insert(0, app);
+            if (RecentApps.Count > 20) RecentApps.RemoveAt(RecentApps.Count - 1);
+        }
+        ApplyAppRule(app);
+    }
+
+    private string? _foreground;
+
+    /// <summary>Re-evaluates the program rules, e.g. after they were edited.</summary>
+    public void ApplyAppRule(string? app = null)
+    {
+        if (app is not null) _foreground = app;
+        else app = _foreground;
+        string? id = Settings.ProfileFor(app);
+        Profile? profile = id is null ? null : Profiles.FirstOrDefault(p => p.Id == id);
+        if (profile == Active) profile = null;
+        if (profile == _appProfile) return;
+        _appProfile = profile;
+        AppProfileFor = profile is null ? null : app;
+        Update(flash: false, fadeMs: 250);
+        ShownChanged?.Invoke();
     }
 
     private void Post(Action action)
@@ -110,6 +198,7 @@ internal sealed class Controller : IDisposable
         return letters;
     }
 
+    /// <summary>The colours of the profile being edited, for the on-screen layout.</summary>
     public Rgb[] Frame(Lang lang) => Renderer.Frame(Active, Letters(lang));
 
     private void OnLayout(Lang lang, nint hkl)
@@ -118,19 +207,35 @@ internal sealed class Controller : IDisposable
         bool changed = lang != Language;
         Language = lang;
         if (!changed) return;
-        Update(flash: Active.Language.FlashEnabled);
+        Update(flash: true);
         LanguageChanged?.Invoke();
     }
 
-    /// <summary>Recomputes the keyboard picture; with <paramref name="flash"/> the letters flash once.</summary>
-    public void Update(bool flash)
+    /// <summary>
+    /// Recomputes the keyboard picture. With <paramref name="flash"/> the change runs
+    /// the profile's language effect; with <paramref name="fadeMs"/> it fades. Effects
+    /// start from what the keyboard shows at this moment, so a switch during an
+    /// effect continues smoothly.
+    /// </summary>
+    public void Update(bool flash, int fadeMs = 0)
     {
+        long now = Stopwatch.GetTimestamp();
+        Profile shown = Shown;
         LetterLayout letters = Letters(Language);
-        Rgb[] steady = Renderer.Frame(Active, letters);
-        Flash? effect = flash
-            ? new Flash(Renderer.LetterMask(letters), Active.Language.Colors.GetValueOrDefault(Language), Active.Language.FlashMs)
-            : null;
-        Engine.Show(new Scene(steady, Active.Brightness, effect, Stopwatch.GetTimestamp()));
+        Rgb[] steady = Blanked ? new Rgb[KeyMap.Count] : Renderer.Frame(shown, letters, CapsLock);
+        Effect? effect = null;
+        if (flash && !Blanked)
+        {
+            effect = Renderer.SwitchEffect(shown, letters);
+            // Switching back and forth quickly: no accent, just a short fade.
+            if (effect is not null && _lastSwitch != 0 && Stopwatch.GetElapsedTime(_lastSwitch, now) < TimeSpan.FromMilliseconds(300))
+                effect = new Fade(150);
+            _lastSwitch = now;
+        }
+        else if (fadeMs > 0) effect = new Fade(fadeMs);
+        Rgb[]? from = _lastScene?.Render(now);
+        _lastScene = new Scene(steady, shown.Brightness, effect, now, effect is null ? null : from);
+        Engine.Show(_lastScene);
     }
 
     /// <summary>Call after changing <see cref="Active"/>; applies it and saves it shortly.</summary>
@@ -145,6 +250,12 @@ internal sealed class Controller : IDisposable
 
     public void Activate(Profile profile)
     {
+        if (_appProfile == profile)
+        {
+            _appProfile = null;
+            AppProfileFor = null;
+            ShownChanged?.Invoke();
+        }
         Active = profile;
         Settings.ActiveProfile = profile.Id;
         _settingsDirty = true;
@@ -166,6 +277,8 @@ internal sealed class Controller : IDisposable
         int index = Profiles.IndexOf(profile);
         Profiles.Remove(profile);
         _dirty.Remove(profile);
+        if (Settings.AppRules.RemoveAll(r => r.ProfileId == profile.Id) > 0) SettingsEdited();
+        if (_appProfile == profile) _appProfile = null;
         try
         {
             Store.DeleteProfile(profile);
@@ -223,6 +336,12 @@ internal sealed class Controller : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        if (_live)
+        {
+            Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
+            Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerMode;
+        }
+        _capsTimer.Dispose();
         _monitor?.Dispose();
         SaveNow();
         _saveTimer.Dispose();

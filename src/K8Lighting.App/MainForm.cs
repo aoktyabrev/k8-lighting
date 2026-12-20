@@ -30,6 +30,14 @@ internal sealed partial class MainForm : Form
     private readonly CheckBox _indicator = new() { AutoSize = true, Text = S.IndicatorKey };
     private readonly ComboBox _indicatorKey = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 165 };
     private readonly CheckBox _flash = new() { AutoSize = true, Text = S.Flash };
+    private readonly ComboBox _effect = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
+    private readonly ComboBox _caps = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 };
+    private readonly Button _capsColor = new() { Width = 90, Height = 26, FlatStyle = FlatStyle.Flat, Margin = new(3) };
+    private readonly ListBox _rules = new() { Dock = DockStyle.Fill, IntegralHeight = false };
+    private readonly CheckBox _blankIdle = new() { AutoSize = true, Text = S.BlankWhenIdle };
+    private readonly Label _appLabel = new() { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new(12, 0, 0, 0), ForeColor = SystemColors.GrayText };
+    private readonly ContextMenuStrip _newMenu = new();
+    private nint _displayNotify;
     private readonly NumericUpDown _flashMs = new() { Minimum = LanguageStyle.MinFlashMs, Maximum = LanguageStyle.MaxFlashMs, Increment = 50, Width = 70 };
     private readonly RadioButton[] _previewButtons;
     private readonly CheckBox _autostart = new() { AutoSize = true, Text = S.StartWithWindows };
@@ -92,7 +100,7 @@ internal sealed partial class MainForm : Form
     private void BuildLayout()
     {
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 3, Padding = new(8) };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 230));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 250));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 380));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
@@ -115,6 +123,7 @@ internal sealed partial class MainForm : Form
         top.Controls.Add(_statusDot, 0, 0);
         top.Controls.Add(_status, 1, 0);
         top.Controls.Add(_language, 2, 0);
+        top.Controls.Add(_appLabel, 3, 0);
         top.Controls.Add(_pause, 4, 0);
         root.Controls.Add(top, 0, 0);
         root.SetColumnSpan(top, 3);
@@ -131,13 +140,18 @@ internal sealed partial class MainForm : Form
 
     private TableLayoutPanel BuildLeft()
     {
-        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
+        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1 };
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         var profiles = new GroupBox { Text = S.Profiles, Dock = DockStyle.Fill, Padding = new(8) };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new(0, 6, 0, 0) };
-        buttons.Controls.Add(Btn(S.NewProfile, (_, _) => NewProfile()));
+        _newMenu.Items.Add(S.NewEmpty, null, (_, _) => NewProfile(game: false));
+        _newMenu.Items.Add(S.NewGame, null, (_, _) => NewProfile(game: true));
+        Button newButton = Btn(S.NewProfile + " ▾", (_, _) => { });
+        newButton.Click += (_, _) => _newMenu.Show(newButton, new Point(0, newButton.Height));
+        buttons.Controls.Add(newButton);
         buttons.Controls.Add(Btn(S.Copy, (_, _) => CopyProfile()));
         buttons.Controls.Add(Btn(S.Rename, (_, _) => RenameProfile()));
         buttons.Controls.Add(Btn(S.Delete, (_, _) => DeleteProfile()));
@@ -151,9 +165,17 @@ internal sealed partial class MainForm : Form
 
         var settings = new GroupBox { Text = S.Settings, Dock = DockStyle.Top, AutoSize = true, Padding = new(8) };
         var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
-        flow.Controls.AddRange([_autostart, _startMinimized, _closeToTray]);
+        flow.Controls.AddRange([_autostart, _startMinimized, _closeToTray, _blankIdle]);
         settings.Controls.Add(flow);
-        panel.Controls.Add(settings, 0, 1);
+
+        var apps = new GroupBox { Text = S.AppProfiles, Dock = DockStyle.Fill, Padding = new(8) };
+        var appButtons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new(0, 4, 0, 0) };
+        appButtons.Controls.Add(Btn(S.AddRule, (_, _) => AddRule()));
+        appButtons.Controls.Add(Btn(S.RemoveRule, (_, _) => RemoveRule()));
+        apps.Controls.Add(_rules);
+        apps.Controls.Add(appButtons);
+        panel.Controls.Add(apps, 0, 1);
+        panel.Controls.Add(settings, 0, 2);
         return panel;
     }
 
@@ -192,11 +214,21 @@ internal sealed partial class MainForm : Form
         indicatorRow.Controls.Add(_indicatorKey);
         langFlow.Controls.Add(indicatorRow);
         langFlow.Controls.Add(_flash);
+        foreach (string name in S.EffectNames) _effect.Items.Add(name);
+        langFlow.Controls.Add(_effect);
         var flashRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         flashRow.Controls.Add(_flashMs);
         flashRow.Controls.Add(new Label { Text = S.FlashMs, AutoSize = true, Padding = new(0, 5, 8, 0) });
         flashRow.Controls.Add(Btn(S.TestFlash, (_, _) => _app.Update(flash: true)));
         langFlow.Controls.Add(flashRow);
+        foreach (string name in S.CapsNames) _caps.Items.Add(name);
+        var capsRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        capsRow.Controls.Add(new Label { Text = S.CapsLabel, AutoSize = true, Padding = new(0, 7, 4, 0) });
+        capsRow.Controls.Add(_caps);
+        _capsColor.FlatAppearance.BorderColor = Color.Gray;
+        _capsColor.Click += (_, _) => PickCapsColor();
+        capsRow.Controls.Add(_capsColor);
+        langFlow.Controls.Add(capsRow);
         lang.Controls.Add(langFlow);
         flow.Controls.Add(lang);
 
@@ -295,6 +327,7 @@ internal sealed partial class MainForm : Form
             lines.Add(string.Format(CultureInfo.CurrentCulture, S.CheckPoor, string.Join(", ", poor.Take(6).Select(c => c.ToHex()))));
         if (hidden.Count > 0 && p.Language.FlashEnabled)
             lines.Add(string.Format(CultureInfo.CurrentCulture, S.CheckHidden, string.Join(", ", hidden.Select(Languages.Code))));
+        if (ColorQuality.HiddenCaps(p)) lines.Add(S.CheckCaps);
         _check.Text = lines.Count == 0 ? S.CheckOk : string.Join(Environment.NewLine, lines);
         _check.ForeColor = lines.Count == 0 ? Color.FromArgb(0, 130, 60) : Color.FromArgb(190, 40, 30);
         _cleanAll.Visible = poor.Any(ColorQuality.HasFaintTint);
@@ -350,6 +383,22 @@ internal sealed partial class MainForm : Form
         };
         _flash.CheckedChanged += (_, _) => EditLanguage(s => s.FlashEnabled = _flash.Checked);
         _flashMs.ValueChanged += (_, _) => EditLanguage(s => s.FlashMs = (int)_flashMs.Value);
+        _effect.SelectedIndexChanged += (_, _) =>
+        {
+            if (_effect.SelectedIndex >= 0) EditLanguage(s => s.Effect = (LanguageEffect)_effect.SelectedIndex);
+        };
+        _caps.SelectedIndexChanged += (_, _) =>
+        {
+            if (_caps.SelectedIndex >= 0) EditLanguage(s => s.Caps = (CapsIndication)_caps.SelectedIndex);
+        };
+        _tips.SetToolTip(_blankIdle, S.BlankWhenIdleTip);
+        _blankIdle.Checked = _app.Settings.BlankWhenIdle;
+        _blankIdle.CheckedChanged += (_, _) =>
+        {
+            _app.Settings.BlankWhenIdle = _blankIdle.Checked;
+            _app.SettingsEdited();
+        };
+        _app.ShownChanged += RefreshAppLabel;
         foreach (RadioButton r in _previewButtons)
             r.CheckedChanged += (_, _) =>
             {
@@ -418,6 +467,11 @@ internal sealed partial class MainForm : Form
             _indicator.Checked = p.Language.IndicatorEnabled;
             _indicatorKey.SelectedItem = _indicatorKey.Items.Cast<KeyItem>().FirstOrDefault(i => i.Key.Id == p.Language.IndicatorKey);
             _flash.Checked = p.Language.FlashEnabled;
+            _effect.SelectedIndex = (int)p.Language.Effect;
+            _effect.Enabled = p.Language.FlashEnabled;
+            _caps.SelectedIndex = (int)p.Language.Caps;
+            PaintSwatch(_capsColor, p.Language.CapsColor);
+            _capsColor.Enabled = p.Language.Caps != CapsIndication.Off;
             _flashMs.Value = Math.Clamp(p.Language.FlashMs, LanguageStyle.MinFlashMs, LanguageStyle.MaxFlashMs);
         }
         finally
@@ -441,6 +495,7 @@ internal sealed partial class MainForm : Form
             _profiles.SelectedItem = _app.Active;
             _profiles.DisplayMember = nameof(Profile.Name);
             _profiles.EndUpdate();
+            RefreshRules();
         }
         finally
         {
@@ -461,10 +516,61 @@ internal sealed partial class MainForm : Form
         _selected.Text = n == 0 ? S.SelectedNone : string.Format(CultureInfo.CurrentCulture, S.Selected, n);
     }
 
+    private void RefreshRules()
+    {
+        _rules.BeginUpdate();
+        _rules.Items.Clear();
+        foreach (AppRule r in _app.Settings.AppRules)
+        {
+            string name = _app.Profiles.FirstOrDefault(p => p.Id == r.ProfileId)?.Name ?? "?";
+            _rules.Items.Add(new RuleItem(r, $"{r.Exe} → {name}"));
+        }
+        _rules.EndUpdate();
+    }
+
+    private sealed record RuleItem(AppRule Rule, string Text)
+    {
+        public override string ToString() => Text;
+    }
+
+    private void AddRule()
+    {
+        using var dialog = new AppRuleDialog(_app.RecentApps, _app.Profiles, _app.Active);
+        if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Rule is not AppRule rule) return;
+        _app.Settings.AppRules.RemoveAll(r => string.Equals(r.Exe, rule.Exe, StringComparison.OrdinalIgnoreCase));
+        _app.Settings.AppRules.Add(rule);
+        _app.SettingsEdited();
+        RefreshRules();
+        _app.ApplyAppRule();
+    }
+
+    private void RemoveRule()
+    {
+        if (_rules.SelectedItem is not RuleItem item) return;
+        _app.Settings.AppRules.Remove(item.Rule);
+        _app.SettingsEdited();
+        RefreshRules();
+        _app.ApplyAppRule();
+    }
+
+    private void RefreshAppLabel()
+    {
+        _appLabel.Text = _app.AppProfileFor is string app
+            ? string.Format(CultureInfo.CurrentCulture, S.ShownByApp, _app.Shown.Name, app) : "";
+        RefreshLanguage();
+    }
+
+    private void PickCapsColor()
+    {
+        if (!PickColor(_app.Active.Language.CapsColor, string.Format(CultureInfo.CurrentCulture, S.ColorFor, "Caps Lock"), out Rgb c)) return;
+        _app.Active.Language.CapsColor = c;
+        _app.Edited();
+    }
+
     private void RefreshLanguage()
     {
         Lang lang = _app.Language;
-        Rgb c = _app.Active.Language.Colors.GetValueOrDefault(lang);
+        Rgb c = _app.Shown.Language.Colors.GetValueOrDefault(lang);
         _language.Text = $"{S.Language}: {Languages.Code(lang)}";
         _language.BackColor = Color.FromArgb(c.R, c.G, c.B);
         _language.ForeColor = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B > 140 ? Color.Black : Color.White;
@@ -586,9 +692,9 @@ internal sealed partial class MainForm : Form
         _app.Edited();
     }
 
-    private void NewProfile()
+    private void NewProfile(bool game)
     {
-        var p = new Profile { Name = S.NewProfileName };
+        Profile p = game ? Profile.GameTemplate(S.GameName) : new Profile { Name = S.NewProfileName };
         _app.Add(p);
         RefreshProfiles();
     }
@@ -731,6 +837,40 @@ internal sealed partial class MainForm : Form
         Close();
     }
 
+    private static readonly Guid DisplayState = new("6FE69556-704A-47A0-8F24-C28D936FDA47");
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (_live && _displayNotify == 0)
+        {
+            Guid guid = DisplayState;
+            _displayNotify = RegisterPowerSettingNotification(Handle, ref guid, 0);
+        }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_POWERBROADCAST = 0x0218, PBT_POWERSETTINGCHANGE = 0x8013;
+        if (m.Msg == WM_POWERBROADCAST && (int)m.WParam == PBT_POWERSETTINGCHANGE && m.LParam != 0)
+        {
+            Guid setting = Marshal.PtrToStructure<Guid>(m.LParam);
+            if (setting == DisplayState && _app is not null)
+            {
+                int state = Marshal.ReadInt32(m.LParam, 20); // POWERBROADCAST_SETTING.Data after Guid + DataLength
+                _app.SetBlank("display", state == 0);
+            }
+        }
+        base.WndProc(ref m);
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial nint RegisterPowerSettingNotification(nint recipient, ref Guid setting, int flags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool UnregisterPowerSettingNotification(nint handle);
+
     protected override void SetVisibleCore(bool value)
     {
         if (!_allowShow)
@@ -772,6 +912,12 @@ internal sealed partial class MainForm : Form
             _tray.Dispose();
             _trayMenu.Dispose();
             _tips.Dispose();
+            _newMenu.Dispose();
+            if (_displayNotify != 0)
+            {
+                UnregisterPowerSettingNotification(_displayNotify);
+                _displayNotify = 0;
+            }
         }
         if (_trayIconHandle != 0)
         {

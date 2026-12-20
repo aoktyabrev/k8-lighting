@@ -11,6 +11,23 @@ public sealed class AppSettings
     public bool StartMinimized { get; set; }
     public bool CloseToTray { get; set; } = true;
     public bool TrayHintShown { get; set; }
+
+    /// <summary>Turn the lighting off while the session is locked, the screen is off or the PC sleeps.</summary>
+    public bool BlankWhenIdle { get; set; } = true;
+
+    /// <summary>Profiles shown while a program is in the foreground.</summary>
+    public List<AppRule> AppRules { get; set; } = [];
+
+    /// <summary>The profile id for a program file name such as "game.exe", or null.</summary>
+    public string? ProfileFor(string? exe) =>
+        exe is null ? null : AppRules?.FirstOrDefault(r => string.Equals(r.Exe, exe, StringComparison.OrdinalIgnoreCase))?.ProfileId;
+}
+
+/// <summary>Show <see cref="ProfileId"/> while <see cref="Exe"/> (file name only) is in the foreground.</summary>
+public sealed class AppRule
+{
+    public string Exe { get; set; } = "";
+    public string ProfileId { get; set; } = "";
 }
 
 /// <summary>Profiles and settings as JSON files in one folder on this computer.</summary>
@@ -92,13 +109,23 @@ public sealed class ProfileStore(string folder)
         try
         {
             if (File.Exists(SettingsPath) && new FileInfo(SettingsPath).Length <= MaxFileBytes)
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllBytes(SettingsPath), Json) ?? new();
+            {
+                AppSettings settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllBytes(SettingsPath), Json) ?? new();
+                settings.AppRules = (settings.AppRules ?? [])
+                    .Where(r => r is not null && !string.IsNullOrWhiteSpace(r.Exe) && !string.IsNullOrWhiteSpace(r.ProfileId))
+                    .Select(r => new AppRule { Exe = FileName(r.Exe.Trim()), ProfileId = r.ProfileId })
+                    .Where(r => r.Exe.Length is > 0 and <= 260).ToList();
+                return settings;
+            }
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
         }
         return new();
     }
+
+    /// <summary>The file name of a Windows or POSIX path.</summary>
+    public static string FileName(string path) => path[(path.LastIndexOfAny(['\\', '/']) + 1)..];
 
     public void SaveSettings(AppSettings settings) =>
         WriteAtomic(SettingsPath, JsonSerializer.SerializeToUtf8Bytes(settings, Json));

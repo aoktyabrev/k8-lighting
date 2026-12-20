@@ -2,7 +2,35 @@
 // Copyright 2026 Artem Oktyabrev
 namespace K8Lighting.Core;
 
-/// <summary>How the keyboard shows the active input language.</summary>
+/// <summary>How a language switch is shown.</summary>
+public enum LanguageEffect
+{
+    /// <summary>The language's letters flash once in the language colour.</summary>
+    Flash,
+
+    /// <summary>Two short flashes.</summary>
+    DoubleFlash,
+
+    /// <summary>A wave of the language colour runs from the indicator key over the letters.</summary>
+    Wave,
+
+    /// <summary>The colours change smoothly, without an accent colour.</summary>
+    Fade,
+}
+
+/// <summary>How Caps Lock is shown while it is on.</summary>
+public enum CapsIndication
+{
+    Off,
+
+    /// <summary>The Caps Lock key takes the Caps colour.</summary>
+    Key,
+
+    /// <summary>Every letter key of the language takes the Caps colour.</summary>
+    Letters,
+}
+
+/// <summary>How the keyboard shows the active input language and Caps Lock.</summary>
 public sealed class LanguageStyle
 {
     /// <summary>Paint every key that types a letter in this language with the Letters colour.</summary>
@@ -15,6 +43,13 @@ public sealed class LanguageStyle
     /// <summary>Flash the language's letter keys once in the language colour on a switch.</summary>
     public bool FlashEnabled { get; set; } = true;
     public int FlashMs { get; set; } = 450;
+
+    public LanguageEffect Effect { get; set; } = LanguageEffect.Flash;
+
+    public CapsIndication Caps { get; set; } = CapsIndication.Key;
+
+    /// <summary>Cyan: one that none of the built-in Esc/Tab/Caps colours or language colours use.</summary>
+    public Rgb CapsColor { get; set; } = new(0x00, 0xFF, 0xFF);
 
     public Dictionary<Lang, Rgb> Colors { get; set; } = new()
     {
@@ -29,6 +64,7 @@ public sealed class LanguageStyle
     {
         ExtendLetters = ExtendLetters, IndicatorEnabled = IndicatorEnabled, IndicatorKey = IndicatorKey,
         FlashEnabled = FlashEnabled, FlashMs = FlashMs, Colors = new(Colors),
+        Effect = Effect, Caps = Caps, CapsColor = CapsColor,
     };
 }
 
@@ -128,7 +164,7 @@ public sealed class Profile
 
     /// <summary>Every colour stored in the profile, for checks.</summary>
     public IEnumerable<Rgb> AllColors() =>
-        Groups.Values.Concat(Keys.Values).Concat(Language.Colors.Values)
+        Groups.Values.Concat(Keys.Values).Concat(Language.Colors.Values).Append(Language.CapsColor)
             .Concat(PerLanguage.Values.SelectMany(s => s.Groups.Values.Concat(s.Keys.Values)));
 
     /// <summary>
@@ -214,6 +250,8 @@ public sealed class Profile
         Language.Colors ??= [];
         foreach (var (lang, color) in new LanguageStyle().Colors) Language.Colors.TryAdd(lang, color);
         if (!KeyMap.TryGet(Language.IndicatorKey ?? "", out _)) Language.IndicatorKey = "Escape";
+        if (!Enum.IsDefined(Language.Effect)) Language.Effect = LanguageEffect.Flash;
+        if (!Enum.IsDefined(Language.Caps)) Language.Caps = CapsIndication.Key;
         Language.FlashMs = Math.Clamp(Language.FlashMs, LanguageStyle.MinFlashMs, LanguageStyle.MaxFlashMs);
     }
 
@@ -254,6 +292,28 @@ public sealed class Profile
         };
         foreach (Profile p in new[] { classic, night, contrast }) p.Preset = CurrentPreset;
         return [classic, night, contrast];
+    }
+
+    /// <summary>
+    /// A start for game profiles: dark keys, WASD and the keys around it lit, the
+    /// language indicator on Esc kept, no letter effect while playing.
+    /// </summary>
+    public static Profile GameTemplate(string name)
+    {
+        var red = new Rgb(0xFF, 0x00, 0x00);
+        var orange = new Rgb(0xFF, 0x80, 0x00);
+        var yellow = new Rgb(0xFF, 0xFF, 0x00);
+        var dim = new Rgb(0x00, 0x00, 0x80);
+        var p = new Profile { Name = name, Brightness = 200 };
+        foreach (KeyGroup g in p.Groups.Keys.ToList()) p.Groups[g] = dim;
+        p.Groups[KeyGroup.Space] = orange;
+        foreach (string id in new[] { "KeyW", "KeyA", "KeyS", "KeyD" }) p.Keys[id] = red;
+        foreach (string id in new[] { "KeyQ", "KeyE", "KeyR", "KeyF", "KeyC", "KeyG", "Tab", "ShiftLeft", "ControlLeft" }) p.Keys[id] = orange;
+        foreach (string id in new[] { "Digit1", "Digit2", "Digit3", "Digit4", "Digit5" }) p.Keys[id] = yellow;
+        p.Language.ExtendLetters = false;
+        p.Language.FlashEnabled = false;
+        p.Language.Caps = CapsIndication.Key;
+        return p;
     }
 
     /// <summary>The factory version of a built-in profile, or null for a user profile.</summary>

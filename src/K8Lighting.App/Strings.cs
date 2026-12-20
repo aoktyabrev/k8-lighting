@@ -22,6 +22,11 @@ internal sealed class Strings
         RatingMixed, RatingTint, ColorCheck, CheckOk, CheckPoor, CheckHidden, Reset, ResetConfirm,
         AllLanguages, ScopeHint, ScopeReset, AsCommon, ScopeResetConfirm;
 
+    public required string CapsLabel, CheckCaps, AppProfiles, AddRule, RemoveRule, AppRuleTitle, AppRuleProgram,
+        AppRuleProfile, AppRuleHint, Browse, BlankWhenIdle, BlankWhenIdleTip, NewEmpty, NewGame, GameName, ShownByApp;
+
+    public required string[] EffectNames, CapsNames;
+
     public required Dictionary<KeyGroup, string> Groups;
 
     public string Group(KeyGroup group) => Groups[group];
@@ -50,7 +55,7 @@ internal sealed class Strings
         LanguageIndication = "Индикация языка",
         ExtendLetters = "Все буквы языка — цветом букв",
         IndicatorKey = "Клавиша-индикатор:",
-        Flash = "Вспышка букв при смене языка",
+        Flash = "Эффект при смене языка:",
         FlashMs = "мс",
         TestFlash = "Показать",
         Preview = "Цвета:",
@@ -102,6 +107,24 @@ internal sealed class Strings
         ScopeReset = "Сбросить {0} к общим",
         AsCommon = "Как для всех языков",
         ScopeResetConfirm = "Убрать все цвета, заданные только для {0}?",
+        CapsLabel = "Caps Lock:",
+        CheckCaps = "⚠ Цвет Caps Lock близок к цвету, который он заменяет, — его будет плохо видно.",
+        AppProfiles = "Профили для программ",
+        AddRule = "Добавить…",
+        RemoveRule = "Убрать",
+        AppRuleTitle = "Профиль для программы",
+        AppRuleProgram = "Программа:",
+        AppRuleProfile = "Профиль:",
+        AppRuleHint = "Профиль включается, пока эта программа на переднем плане, и выключается, когда вы переходите в другое окно. В списке — программы, которые недавно были активны.",
+        Browse = "Обзор…",
+        BlankWhenIdle = "Гасить при блокировке и сне",
+        BlankWhenIdleTip = "Подсветка гаснет, когда Windows заблокирована, компьютер уходит в сон или выключается экран, и включается обратно.",
+        NewEmpty = "Пустой профиль",
+        NewGame = "Игровой (WASD)",
+        GameName = "Игровой",
+        ShownByApp = "Профиль «{0}» для {1}",
+        EffectNames = ["Вспышка букв", "Двойная вспышка", "Волна от клавиши-индикатора", "Плавный переход"],
+        CapsNames = ["Не показывать", "Клавиша Caps Lock", "Все буквы"],
         Groups = new()
         {
             [KeyGroup.Letters] = "Буквы",
@@ -139,7 +162,7 @@ internal sealed class Strings
         LanguageIndication = "Language indication",
         ExtendLetters = "All letters of the language in the Letters colour",
         IndicatorKey = "Indicator key:",
-        Flash = "Flash the letters on a language switch",
+        Flash = "Effect on a language switch:",
         FlashMs = "ms",
         TestFlash = "Show",
         Preview = "Colours:",
@@ -191,6 +214,24 @@ internal sealed class Strings
         ScopeReset = "Reset {0} to common",
         AsCommon = "As for all languages",
         ScopeResetConfirm = "Remove every colour set only for {0}?",
+        CapsLabel = "Caps Lock:",
+        CheckCaps = "⚠ The Caps Lock colour is close to the colour it replaces and will be hard to see.",
+        AppProfiles = "Profiles for programs",
+        AddRule = "Add…",
+        RemoveRule = "Remove",
+        AppRuleTitle = "Profile for a program",
+        AppRuleProgram = "Program:",
+        AppRuleProfile = "Profile:",
+        AppRuleHint = "The profile is shown while this program is in the foreground and ends when you switch to another window. The list holds programs that were active recently.",
+        Browse = "Browse…",
+        BlankWhenIdle = "Turn off when locked or asleep",
+        BlankWhenIdleTip = "The lighting goes off while Windows is locked, the PC sleeps or the screen is off, and comes back afterwards.",
+        NewEmpty = "Empty profile",
+        NewGame = "Game (WASD)",
+        GameName = "Game",
+        ShownByApp = "Profile \"{0}\" for {1}",
+        EffectNames = ["Letter flash", "Double flash", "Wave from the indicator key", "Smooth change"],
+        CapsNames = ["Do not show", "Caps Lock key", "All letters"],
         Groups = new()
         {
             [KeyGroup.Letters] = "Letters",

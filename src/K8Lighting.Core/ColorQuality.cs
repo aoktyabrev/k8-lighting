@@ -71,6 +71,14 @@ public static class ColorQuality
             .Select(p => p.Key).OrderBy(l => l).ToList();
     }
 
+    /// <summary>True when the Caps Lock colour can hardly be told from what it replaces.</summary>
+    public static bool HiddenCaps(Profile profile) => profile.Language.Caps switch
+    {
+        CapsIndication.Key => !Distinct(profile.Language.CapsColor, profile.KeyColor(KeyMap.Get("CapsLock"), null)),
+        CapsIndication.Letters => !Distinct(profile.Language.CapsColor, profile.GroupColor(KeyGroup.Letters, null)),
+        _ => false,
+    };
+
     /// <summary>Cleans faint tints in every colour of the profile; returns how many colours changed.</summary>
     public static int CleanProfile(Profile profile)
     {
@@ -84,6 +92,7 @@ public static class ColorQuality
         foreach (KeyGroup g in profile.Groups.Keys.ToList()) profile.Groups[g] = Fix(profile.Groups[g]);
         foreach (string k in profile.Keys.Keys.ToList()) profile.Keys[k] = Fix(profile.Keys[k]);
         foreach (Lang l in profile.Language.Colors.Keys.ToList()) profile.Language.Colors[l] = Fix(profile.Language.Colors[l]);
+        profile.Language.CapsColor = Fix(profile.Language.CapsColor);
         foreach (ColorSet set in profile.PerLanguage.Values)
         {
             foreach (KeyGroup g in set.Groups.Keys.ToList()) set.Groups[g] = Fix(set.Groups[g]);

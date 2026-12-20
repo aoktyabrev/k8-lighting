@@ -13,6 +13,10 @@ var tests = new (string Name, Action Body)[]
     ("frame: extension off keeps symbol colours", RenderTests.NoExtend),
     ("frame: per-key colour and indicator key", RenderTests.KeysAndIndicator),
     ("frame: colours per language", RenderTests.PerLanguage),
+    ("frame: Caps Lock on the key or the letters", RenderTests.Caps),
+    ("effects: flash, double flash, wave, fade", RenderTests.Effects),
+    ("effects: scene reaches the new frame", RenderTests.SceneEnds),
+    ("settings: app rules and game template", StoreTests.AppRules),
     ("profiles: per-language colours survive JSON and repair", StoreTests.PerLanguage),
     ("flash: rises, holds and returns", RenderTests.FlashCurve),
     ("flash: only letter keys change", RenderTests.FlashMask),
@@ -295,6 +299,84 @@ namespace K8Lighting.Tests
             Assert.Equal(2, q.Clone(newId: true).PerLanguage.Count, "copy keeps per-language colours (UA, EN)");
         }
 
+        public static void Caps()
+        {
+            Profile p = Make();
+            LetterLayout ru = LetterLayout.Standard(Lang.Ru);
+            Rgb caps = p.Language.CapsColor;
+            Assert.Equal(p.Groups[KeyGroup.Special], At(Renderer.Frame(p, ru), "CapsLock"), "off: group colour");
+            Assert.Equal(caps, At(Renderer.Frame(p, ru, capsLock: true), "CapsLock"), "key mode");
+            Assert.Equal(Letter, At(Renderer.Frame(p, ru, capsLock: true), "KeyA"), "key mode leaves letters");
+            p.Language.Caps = CapsIndication.Letters;
+            Rgb[] f = Renderer.Frame(p, ru, capsLock: true);
+            Assert.Equal(caps, At(f, "KeyA"), "letters mode");
+            Assert.Equal(caps, At(f, "BracketLeft"), "RU х too");
+            Assert.Equal(p.Language.Colors[Lang.Ru], At(f, "Escape"), "indicator stays");
+            p.Language.Caps = CapsIndication.Off;
+            Assert.Equal(Letter, At(Renderer.Frame(p, ru, capsLock: true), "KeyA"), "off");
+            var q = new Profile();
+            Assert.True(!ColorQuality.HiddenCaps(q), "default caps colour visible");
+            q.Language.CapsColor = q.Groups[KeyGroup.Special];
+            Assert.True(ColorQuality.HiddenCaps(q), "caps colour equal to the key is reported");
+            foreach (Profile b in Profile.BuiltIns()) Assert.True(!ColorQuality.HiddenCaps(b), $"{b.Id}: caps visible");
+        }
+
+        public static void Effects()
+        {
+            var from = Enumerable.Repeat(new Rgb(0, 0, 0xFF), 87).ToArray();
+            var to = Enumerable.Repeat(new Rgb(0, 0xFF, 0), 87).ToArray();
+            var mask = Renderer.LetterMask(LetterLayout.Standard(Lang.En));
+            var red = new Rgb(0xFF, 0, 0);
+            int a = KeyMap.Get("KeyA").Led, esc = KeyMap.Get("Escape").Led, right = KeyMap.Get("ArrowRight").Led;
+
+            var flash = new Flash(mask, red, 400);
+            Assert.Equal(red, flash.Apply(from, to, 100)[a], "flash peak on a letter");
+            Assert.Equal(to[esc], flash.Apply(from, to, 200)[esc], "base already new after the rise");
+            Assert.Equal(to[a], flash.Apply(from, to, 400)[a], "flash ends on the new frame");
+
+            var twice = new Flash(mask, red, 400, Pulses: 2);
+            Assert.Equal(red, twice.Apply(to, to, 50)[a], "first pulse");
+            Assert.True(twice.Strength(190) < 0.2, "gap between pulses");
+            Assert.Equal(red, twice.Apply(to, to, 250)[a], "second pulse");
+
+            var wave = new Wave(mask, red, 600, "Escape");
+            Rgb[] early = wave.Apply(from, to, 150);
+            Assert.Equal(to[esc], early[esc], "near the origin the new colour is already shown");
+            Assert.Equal(from[right], early[right], "far keys still old");
+            Assert.True(Enumerable.Range(0, 600).Any(ms => wave.Apply(from, to, ms)[a].R > 200), "the crest passes over A");
+            Assert.True(Enumerable.Range(0, 600).All(ms => wave.Apply(from, to, ms)[right].R == 0), "no crest on non-letters");
+            Assert.Equal(to[right], wave.Apply(from, to, 600)[right], "wave ends on the new frame");
+
+            var fade = new Fade(300);
+            Rgb mid = fade.Apply(from, to, 150)[a];
+            Assert.True(mid.G is > 50 and < 205 && mid.B is > 50 and < 205, "fade halfway");
+
+            Profile p = Make();
+            LetterLayout ru = LetterLayout.Standard(Lang.Ru);
+            Assert.True(Renderer.SwitchEffect(p, ru) is Flash { Pulses: 1 }, "default flash");
+            p.Language.Effect = LanguageEffect.Wave;
+            Assert.True(Renderer.SwitchEffect(p, ru) is Wave { OriginKey: "Escape" }, "wave from the indicator key");
+            p.Language.Effect = LanguageEffect.DoubleFlash;
+            Assert.True(Renderer.SwitchEffect(p, ru) is Flash { Pulses: 2 }, "double");
+            p.Language.Effect = LanguageEffect.Fade;
+            Assert.True(Renderer.SwitchEffect(p, ru) is Fade, "fade");
+            p.Language.FlashEnabled = false;
+            Assert.True(Renderer.SwitchEffect(p, ru) is null, "off");
+        }
+
+        public static void SceneEnds()
+        {
+            var from = Enumerable.Repeat(new Rgb(0, 0, 0xFF), 87).ToArray();
+            var to = Enumerable.Repeat(new Rgb(0, 0xFF, 0), 87).ToArray();
+            long start = 1000;
+            var scene = new Scene(to, 200, new Fade(100), start, from);
+            long ticks100 = System.Diagnostics.Stopwatch.Frequency / 10;
+            Assert.True(scene.Animating(start + ticks100 / 2), "animating");
+            Assert.Equal(from[0], scene.Render(start)[0], "starts from the old frame");
+            Assert.True(!scene.Animating(start + ticks100), "done");
+            Assert.Equal(to[0], scene.Render(start + ticks100)[0], "ends on the steady frame");
+        }
+
         public static void FlashCurve()
         {
             var f = new Flash(new bool[87], new(255, 0, 0), 400);
@@ -446,6 +528,34 @@ namespace K8Lighting.Tests
     internal static class StoreTests
     {
         private static string TempFolder() => Directory.CreateTempSubdirectory("k8lighting-").FullName;
+
+        public static void AppRules()
+        {
+            string folder = TempFolder();
+            try
+            {
+                var store = new ProfileStore(folder);
+                var settings = new AppSettings();
+                settings.AppRules.Add(new AppRule { Exe = "Game.exe", ProfileId = "game1" });
+                store.SaveSettings(settings);
+                File.WriteAllText(Path.Combine(folder, "settings.json"),
+                    File.ReadAllText(Path.Combine(folder, "settings.json")).Replace("\"Game.exe\"", "\"C:\\\\Games\\\\Game.exe\"", StringComparison.Ordinal)
+                        .Replace("\"appRules\": [", "\"appRules\": [ {\"exe\":\"\",\"profileId\":\"x\"}, null,", StringComparison.Ordinal));
+                AppSettings back = store.LoadSettings();
+                Assert.Equal(1, back.AppRules.Count, "bad rules dropped");
+                Assert.Equal("game1", back.ProfileFor("GAME.EXE"), "file name, any case");
+                Assert.Equal(null, back.ProfileFor("other.exe"), "no rule");
+                Assert.True(back.BlankWhenIdle, "blank by default");
+                Profile game = Profile.GameTemplate("G");
+                Assert.Equal(new Rgb(0xFF, 0, 0), game.Keys["KeyW"], "WASD lit");
+                Assert.True(!game.Language.FlashEnabled, "no letter effect in games");
+                Assert.Equal(0, ColorQuality.PoorColors(game).Count, "game colours calm");
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
 
         public static void PerLanguage()
         {
