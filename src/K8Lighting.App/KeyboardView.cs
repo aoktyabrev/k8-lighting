@@ -29,6 +29,12 @@ internal sealed class KeyboardView : Control
 
     public event EventHandler? SelectionChanged;
 
+    /// <summary>In click mode a click on a key raises <see cref="KeyClicked"/> instead of selecting.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool ClickMode { get; set; }
+
+    public event Action<string>? KeyClicked;
+
     public KeyboardView()
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
@@ -128,6 +134,11 @@ internal sealed class KeyboardView : Control
         base.OnMouseDown(e);
         if (e.Button != MouseButtons.Left) return;
         Focus();
+        if (ClickMode)
+        {
+            if (HitTest(e.Location) is Key clicked) KeyClicked?.Invoke(clicked.Id);
+            return;
+        }
         bool add = (ModifierKeys & Keys.Control) != 0;
         if (HitTest(e.Location) is Key key)
         {

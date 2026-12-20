@@ -22,6 +22,12 @@ public sealed class AppSettings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? BlankWhenIdle { get; set; }
 
+    /// <summary>Show every setting, not only the main ones.</summary>
+    public bool AdvancedMode { get; set; }
+
+    /// <summary>Language switches closer together than this only fade, without the effect.</summary>
+    public int QuickSwitchMs { get; set; } = 300;
+
     /// <summary>Profiles shown while a program is in the foreground.</summary>
     public List<AppRule> AppRules { get; set; } = [];
 
@@ -45,6 +51,31 @@ public sealed class ProfileStore(string folder)
     public string Folder { get; } = folder;
     private string ProfilesFolder => Path.Combine(Folder, "profiles");
     private string SettingsPath => Path.Combine(Folder, "settings.json");
+    private string HintsPath => Path.Combine(Folder, "hints.json");
+
+    /// <summary>Shortcut hints; the built-in sets when the file is missing or unreadable.</summary>
+    public HintOptions LoadHints(Action<string>? warn = null)
+    {
+        try
+        {
+            if (File.Exists(HintsPath))
+            {
+                if (new FileInfo(HintsPath).Length > MaxFileBytes) throw new InvalidDataException("hints.json is too large");
+                HintOptions hints = JsonSerializer.Deserialize<HintOptions>(File.ReadAllBytes(HintsPath), Json) ?? new();
+                hints.Normalize();
+                return hints;
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidDataException)
+        {
+            warn?.Invoke($"hints.json: {e.Message}");
+        }
+        var fresh = new HintOptions();
+        fresh.Normalize();
+        return fresh;
+    }
+
+    public void SaveHints(HintOptions hints) => WriteAtomic(HintsPath, JsonSerializer.SerializeToUtf8Bytes(hints, Json));
 
     public static JsonSerializerOptions Json { get; } = CreateOptions();
 
@@ -124,6 +155,7 @@ public sealed class ProfileStore(string folder)
                     .Where(r => r.Exe.Length is > 0 and <= 260).ToList();
                 if (settings.BlankWhenIdle == false) settings.BlankOnDisplayOff = settings.BlankOnSleep = false;
                 settings.BlankWhenIdle = null;
+                settings.QuickSwitchMs = Math.Clamp(settings.QuickSwitchMs, 0, 2000);
                 return settings;
             }
         }

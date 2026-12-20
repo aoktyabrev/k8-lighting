@@ -26,6 +26,17 @@ internal sealed class Controller : IDisposable
     private long _lastSwitch;
     private Lang? _previewLang;
     private readonly System.Windows.Forms.Timer _previewTimer = new();
+    private readonly System.Windows.Forms.Timer _hintTimer = new() { Interval = 30 };
+    private readonly System.Windows.Forms.Timer _hintPreviewTimer = new() { Interval = 2500 };
+    private bool _hintsDirty;
+    private Mods _mods;
+    private long _modsSince;
+    private bool _hintShown;
+    private (Mods Mods, IReadOnlyCollection<string> Keys)? _hintPreview;
+    private (Effect Effect, long Start, Rgb[]? From)? _switch;
+
+    /// <summary>Shortcut hints and their sets.</summary>
+    public HintOptions Hints { get; }
 
     /// <summary>The profile on the keyboard: the program's profile while one applies, else the chosen one.</summary>
     public Profile Shown => _appProfile ?? Active;
@@ -64,6 +75,7 @@ internal sealed class Controller : IDisposable
         if (_dirty.Count > 0) _saveTimer.Start();
         LocalizeBuiltIns();
         Active = Profiles.FirstOrDefault(p => p.Id == Settings.ActiveProfile) ?? Profiles[0];
+        Hints = store.LoadHints(warnings.Add);
         Engine = new LightingEngine(hid);
         Engine.StatusChanged += status => Post(() => StatusChanged?.Invoke(status));
         Engine.BrightnessChangedOnKeyboard += value => Post(() =>
@@ -74,6 +86,12 @@ internal sealed class Controller : IDisposable
         });
         _live = live;
         _saveTimer.Tick += (_, _) => SaveNow();
+        _hintPreviewTimer.Tick += (_, _) =>
+        {
+            _hintPreviewTimer.Stop();
+            _hintPreview = null;
+            Update(flash: false, fadeMs: 150);
+        };
         _previewTimer.Tick += (_, _) =>
         {
             _previewTimer.Stop();
@@ -87,6 +105,7 @@ internal sealed class Controller : IDisposable
             _monitor.AppChanged += app => Post(() => OnApp(app));
             CapsLock = Control.IsKeyLocked(Keys.CapsLock);
             _capsTimer.Tick += (_, _) => SetCaps(Control.IsKeyLocked(Keys.CapsLock));
+            _hintTimer.Tick += (_, _) => PollModifiers();
             Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
             Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerMode;
             nint hkl = LayoutMonitor.Current();
@@ -105,7 +124,92 @@ internal sealed class Controller : IDisposable
         Engine.Start();
         _monitor?.Start();
         if (_live) _capsTimer.Start();
+        HintsEdited(save: false);
     }
+
+    // ---- shortcut hints ----------------------------------------------------
+
+    private bool HintsWanted => Hints.Enabled && Shown.Hints;
+
+    /// <summary>After the hint options or sets change: apply and save them shortly.</summary>
+    public void HintsEdited(bool save = true)
+    {
+        Hints.Normalize();
+        _hintTimer.Enabled = _live && HintsWanted;
+        if (!_hintTimer.Enabled) HideHints();
+        if (save)
+        {
+            _hintsDirty = true;
+            _saveTimer.Stop();
+            _saveTimer.Start();
+        }
+        if (_hintShown || _hintPreview is not null) Update(flash: false);
+    }
+
+    private void HideHints()
+    {
+        _mods = Mods.None;
+        if (!_hintShown) return;
+        _hintShown = false;
+        Update(flash: false, fadeMs: 120);
+    }
+
+    /// <summary>
+    /// Hints appear once the same modifiers have been held for the delay, so quick
+    /// shortcuts never light them; changing modifiers while they show updates them at once.
+    /// </summary>
+    private void PollModifiers()
+    {
+        if (!HintsWanted || Blanked)
+        {
+            HideHints();
+            return;
+        }
+        Mods held = ModifierState.Held();
+        long now = Stopwatch.GetTimestamp();
+        if (held != _mods)
+        {
+            _mods = held;
+            _modsSince = now;
+            if (!_hintShown) return;
+            if (held == Mods.None || Hints.KeysFor(_foreground, held).Count == 0)
+            {
+                _hintShown = false;
+                Update(flash: false, fadeMs: 120);
+            }
+            else Update(flash: false);
+            return;
+        }
+        if (_hintShown || held == Mods.None) return;
+        if (Stopwatch.GetElapsedTime(_modsSince, now).TotalMilliseconds < Hints.DelayMs) return;
+        if (Hints.KeysFor(_foreground, held).Count == 0) return;
+        _hintShown = true;
+        Update(flash: false, fadeMs: 80);
+    }
+
+    /// <summary>Shows <paramref name="keys"/> as hints for <paramref name="mods"/> on the keyboard for a moment.</summary>
+    public void PreviewHint(Mods mods, IReadOnlyCollection<string> keys)
+    {
+        _hintPreviewTimer.Stop();
+        _hintPreview = (mods, keys);
+        Update(flash: false, fadeMs: 80);
+        _hintPreviewTimer.Start();
+    }
+
+    private (Mods Mods, IReadOnlyCollection<string> Keys)? CurrentHint()
+    {
+        if (_hintPreview is not null) return _hintPreview;
+        if (!_hintShown || !HintsWanted) return null;
+        IReadOnlyCollection<string> keys = Hints.KeysFor(_foreground, _mods);
+        return keys.Count == 0 ? null : (_mods, keys);
+    }
+
+    private static int IndicatorLed(Profile p) =>
+        p.Language.IndicatorEnabled && KeyMap.TryGet(p.Language.IndicatorKey, out Key k) ? k.Led : -1;
+
+    /// <summary>The colours <paramref name="keys"/> as hints would give the shown profile, for the on-screen layout.</summary>
+    public Rgb[] HintFrame(Mods mods, IReadOnlyCollection<string> keys) =>
+        HintRenderer.Apply(Renderer.Frame(Shown, Letters(Language), CapsLock), Hints, mods, keys, IndicatorLed(Shown));
 
     // The lock screen needs the lighting: the keys cannot be read without it.
     // Locking alone never blanks; unlocking only clears a blank that missed its event.
@@ -181,6 +285,7 @@ internal sealed class Controller : IDisposable
         if (profile == _appProfile) return;
         _appProfile = profile;
         AppProfileFor = profile is null ? null : app;
+        _hintTimer.Enabled = _live && HintsWanted;
         Update(flash: false, fadeMs: 250);
         ShownChanged?.Invoke();
     }
@@ -254,17 +359,41 @@ internal sealed class Controller : IDisposable
         LetterLayout letters = Letters(_previewLang ?? Language);
         Rgb[] steady = Blanked ? new Rgb[KeyMap.Count] : Renderer.Frame(shown, letters, CapsLock);
         Effect? effect = null;
+        Rgb[]? from = _lastScene?.Render(now);
+        long start = now;
         if (flash && !Blanked)
         {
             effect = Renderer.SwitchEffect(shown, letters);
             // Switching back and forth quickly: no accent, just a short fade.
-            if (effect is not null && _lastSwitch != 0 && Stopwatch.GetElapsedTime(_lastSwitch, now) < TimeSpan.FromMilliseconds(300))
+            if (effect is not null && _lastSwitch != 0 && Stopwatch.GetElapsedTime(_lastSwitch, now).TotalMilliseconds < Settings.QuickSwitchMs)
                 effect = new Fade(150);
             _lastSwitch = now;
+            _switch = effect is null ? null : (effect, now, from);
         }
-        else if (fadeMs > 0) effect = new Fade(fadeMs);
-        Rgb[]? from = _lastScene?.Render(now);
-        _lastScene = new Scene(steady, shown.Brightness, effect, now, effect is null ? null : from);
+        else if (_switch is var (running, since, before) && !Blanked &&
+                 Stopwatch.GetElapsedTime(since, now).TotalMilliseconds < running.DurationMs)
+        {
+            // A language switch effect still running (e.g. Alt+Shift released) plays to its end over the new picture.
+            (effect, start, from) = (running, since, before);
+        }
+        else
+        {
+            _switch = null;
+            if (fadeMs > 0) effect = new Fade(fadeMs);
+        }
+        if (!Blanked && CurrentHint() is var (mods, keys))
+        {
+            int keep = IndicatorLed(shown);
+            Rgb[] hinted = HintRenderer.Apply(steady, Hints, mods, keys, keep);
+            if (Hints.Style == HintStyle.Blink && _switch is null)
+            {
+                effect = new Blink(HintRenderer.Mask(keys), HintRenderer.Apply(steady, Hints, mods, [], keep), Hints.BlinkMs);
+                start = now;
+                from = null;
+            }
+            steady = hinted;
+        }
+        _lastScene = new Scene(steady, shown.Brightness, effect, start, effect is null ? null : from);
         Engine.Show(_lastScene);
     }
 
@@ -285,6 +414,7 @@ internal sealed class Controller : IDisposable
     /// <summary>Call after changing <see cref="Active"/>; applies it and saves it shortly.</summary>
     public void Edited(bool flash = false)
     {
+        _hintTimer.Enabled = _live && HintsWanted;
         Update(flash);
         _dirty.Add(Active);
         _saveTimer.Stop();
@@ -362,6 +492,11 @@ internal sealed class Controller : IDisposable
                 if (Profiles.Contains(p)) Store.SaveProfile(p);
                 _dirty.Remove(p);
             }
+            if (_hintsDirty)
+            {
+                Store.SaveHints(Hints);
+                _hintsDirty = false;
+            }
             if (_settingsDirty)
             {
                 Store.SaveSettings(Settings);
@@ -387,6 +522,8 @@ internal sealed class Controller : IDisposable
         }
         _capsTimer.Dispose();
         _previewTimer.Dispose();
+        _hintTimer.Dispose();
+        _hintPreviewTimer.Dispose();
         _monitor?.Dispose();
         SaveNow();
         _saveTimer.Dispose();

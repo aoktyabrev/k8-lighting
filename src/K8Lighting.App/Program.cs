@@ -36,6 +36,7 @@ internal static class Program
                 using var form = new MainForm(new ProfileStore(temp), new NoHid(), live: false, startMinimized: true);
                 if (variant == "warn") form.DemoWarnings();
                 if (variant == "programs") form.ShowProgramsTab();
+                if (variant is "hints" or "hints-all") form.ShowHintsTab(variant == "hints-all");
                 if (variant == "langs")
                 {
                     form.DemoLanguageColors();

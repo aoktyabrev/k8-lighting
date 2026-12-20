@@ -17,6 +17,18 @@ languages English, Russian and Ukrainian.
   extension uses the Letters colour of the language.
 - Watches the keyboard layout of the window in focus. It asks Windows which
   layout is active; it does not read or hook keystrokes.
+- Shortcut hints (`Hints` tab): while Ctrl, Alt or Win is held longer than a
+  delay (300 ms by default), the keys of frequent combinations light up in
+  the hint colour; other keys can be kept, dimmed or turned off, and hints
+  can blink instead. Sets: Windows (everywhere), PhpStorm (`phpstorm64.exe`),
+  and your own for any program; each set's keys are chosen by clicking the
+  on-screen keyboard. For this the utility polls only the state of Ctrl,
+  Alt, Shift and Win (`GetAsyncKeyState`); no other key is read, hooked or
+  recorded. Hints can be turned off, globally or per profile; game
+  templates have them off.
+- `All settings` shows the fine settings as well: dimming level, blink
+  period, held-key colour, Shift-only hints, more combinations, a set that
+  replaces the common ones in its program, the quick-switch threshold.
 - On a language switch:
   - every key that types a letter in the new language takes the Letters
     colour (Russian and Ukrainian have more letter keys than English);

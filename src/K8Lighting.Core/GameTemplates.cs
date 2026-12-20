@@ -35,6 +35,7 @@ public static class GameTemplates
         p.Language.ExtendLetters = false;
         p.Language.FlashEnabled = false;
         p.Language.Caps = CapsIndication.Key;
+        p.Hints = false;
         return p;
     }
 

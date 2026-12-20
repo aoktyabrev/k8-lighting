@@ -96,6 +96,9 @@ public sealed class Profile
 
     public LanguageStyle Language { get; set; } = new();
 
+    /// <summary>Show shortcut hints while this profile is on. Off in game profiles, where Ctrl is held to crouch.</summary>
+    public bool Hints { get; set; } = true;
+
     /// <summary>Colours for one language that differ from the common ones.</summary>
     public Dictionary<Lang, ColorSet> PerLanguage { get; set; } = [];
 
@@ -202,7 +205,7 @@ public sealed class Profile
         Name = Name, Brightness = Brightness, Groups = new(Groups),
         Keys = new(Keys, StringComparer.Ordinal), Language = Language.Clone(),
         PerLanguage = PerLanguage.ToDictionary(p => p.Key, p => p.Value.Clone()),
-        Preset = newId ? 0 : Preset,
+        Preset = newId ? 0 : Preset, Hints = Hints,
     };
 
     /// <summary>
@@ -226,6 +229,7 @@ public sealed class Profile
         Language = factory.Language.Clone();
         PerLanguage = factory.PerLanguage.ToDictionary(p => p.Key, p => p.Value.Clone());
         Preset = factory.Preset;
+        Hints = factory.Hints;
     }
 
     /// <summary>Repairs missing entries and rejects values the editor cannot represent.</summary>

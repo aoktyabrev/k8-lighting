@@ -43,6 +43,10 @@ internal sealed partial class MainForm : Form
     private readonly CheckBox _blankDisplay = new() { AutoSize = true, Text = S.BlankOnDisplayOff };
     private readonly CheckBox _blankSleep = new() { AutoSize = true, Text = S.BlankOnSleep };
     private readonly Label _appLabel = new() { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new(12, 0, 0, 0), ForeColor = SystemColors.GrayText };
+    private readonly CheckBox _advanced = new() { AutoSize = true, Anchor = AnchorStyles.Right, Margin = new(0, 0, 12, 0) };
+    private readonly NumericUpDown _quickSwitch = new() { Minimum = 0, Maximum = 2000, Increment = 50, Width = 70 };
+    private readonly FlowLayoutPanel _quickRow = new() { AutoSize = true, WrapContents = false };
+    private HintsPage? _hintsPage;
     private readonly TabControl _tabs = new() { Dock = DockStyle.Fill, Padding = new(12, 4) };
     private readonly ListBox _templates = new() { Dock = DockStyle.Fill, IntegralHeight = false };
     private readonly Label _templateInfo = new() { AutoSize = true, MaximumSize = new(520, 0) };
@@ -115,11 +119,12 @@ internal sealed partial class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         // Status bar
-        var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1 };
+        var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1 };
         top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _statusDot.Paint += (_, e) =>
         {
@@ -131,7 +136,8 @@ internal sealed partial class MainForm : Form
         top.Controls.Add(_status, 1, 0);
         top.Controls.Add(_language, 2, 0);
         top.Controls.Add(_appLabel, 3, 0);
-        top.Controls.Add(_pause, 4, 0);
+        top.Controls.Add(_advanced, 4, 0);
+        top.Controls.Add(_pause, 5, 0);
         root.Controls.Add(top, 0, 0);
 
         var editor = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
@@ -146,7 +152,11 @@ internal sealed partial class MainForm : Form
         lighting.Controls.Add(editor);
         var programs = new TabPage(S.TabPrograms) { Padding = new(8) };
         programs.Controls.Add(BuildPrograms());
+        _hintsPage = new HintsPage(_app, (initial, title) => PickColor(initial, title, out Rgb c) ? c : null, PaintSwatch, _tips);
+        var hints = new TabPage(S.TabHints) { Padding = new(4) };
+        hints.Controls.Add(_hintsPage);
         _tabs.TabPages.Add(lighting);
+        _tabs.TabPages.Add(hints);
         _tabs.TabPages.Add(programs);
         root.Controls.Add(_tabs, 0, 1);
 
@@ -338,6 +348,10 @@ internal sealed partial class MainForm : Form
         flashRow.Controls.Add(new Label { Text = S.FlashMs, AutoSize = true, Padding = new(0, 5, 8, 0) });
         flashRow.Controls.Add(Btn(S.TestFlash, (_, _) => _app.Update(flash: true)));
         langFlow.Controls.Add(flashRow);
+        _quickRow.Controls.Add(_quickSwitch);
+        _quickRow.Controls.Add(new Label { Text = S.QuickSwitch, AutoSize = true, Padding = new(0, 5, 0, 0) });
+        _tips.SetToolTip(_quickSwitch, S.QuickSwitchTip);
+        langFlow.Controls.Add(_quickRow);
         foreach (string name in S.CapsNames) _caps.Items.Add(name);
         var capsRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         capsRow.Controls.Add(new Label { Text = S.CapsLabel, AutoSize = true, Padding = new(0, 7, 4, 0) });
@@ -475,6 +489,22 @@ internal sealed partial class MainForm : Form
             LoadProfileIntoControls();
             RefreshKeyboard();
         };
+        _advanced.Text = S.Advanced;
+        _tips.SetToolTip(_advanced, S.AdvancedTip);
+        _advanced.Checked = _app.Settings.AdvancedMode;
+        _advanced.CheckedChanged += (_, _) =>
+        {
+            _app.Settings.AdvancedMode = _advanced.Checked;
+            _app.SettingsEdited();
+            ApplyAdvanced();
+        };
+        _quickSwitch.Value = Math.Clamp(_app.Settings.QuickSwitchMs, 0, 2000);
+        _quickSwitch.ValueChanged += (_, _) =>
+        {
+            _app.Settings.QuickSwitchMs = (int)_quickSwitch.Value;
+            _app.SettingsEdited();
+        };
+        ApplyAdvanced();
         _app.Warning += message => _tray.ShowBalloonTip(5000, S.AppName, message, ToolTipIcon.Warning);
         _keyboard.SelectionChanged += (_, _) => RefreshSelection();
         _profiles.SelectedIndexChanged += (_, _) =>
@@ -1088,7 +1118,20 @@ internal sealed partial class MainForm : Form
     }
 
     /// <summary>Snapshot aid: the Games and programs tab.</summary>
-    public void ShowProgramsTab() => _tabs.SelectedIndex = 1;
+    public void ShowProgramsTab() => _tabs.SelectedIndex = 2;
+
+    /// <summary>Snapshot aid: the Hints tab, optionally with all settings.</summary>
+    public void ShowHintsTab(bool advanced)
+    {
+        _advanced.Checked = advanced;
+        _tabs.SelectedIndex = 1;
+    }
+
+    private void ApplyAdvanced()
+    {
+        _quickRow.Visible = _advanced.Checked;
+        _hintsPage?.SetAdvanced(_advanced.Checked);
+    }
 
     /// <summary>Snapshot aid: RU letters in their own colour.</summary>
     public void DemoLanguageColors()

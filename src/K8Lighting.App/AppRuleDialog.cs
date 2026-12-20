@@ -15,7 +15,8 @@ internal sealed class AppRuleDialog : Form
 
     public AppRuleDialog(IEnumerable<string> recentApps, IReadOnlyList<Profile> profiles, Profile? suggested, string? exe = null)
     {
-        Text = S.AppRuleTitle;
+        bool programOnly = profiles.Count == 0;
+        Text = programOnly ? S.ProgramTitle : S.AppRuleTitle;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MinimizeBox = MaximizeBox = ShowInTaskbar = false;
@@ -38,11 +39,14 @@ internal sealed class AppRuleDialog : Form
         browse.Click += (_, _) => Browse();
         exeRow.Controls.Add(browse);
         layout.Controls.Add(exeRow, 1, 0);
-        layout.Controls.Add(new Label { Text = S.AppRuleProfile, AutoSize = true, Padding = new(0, 6, 6, 0) }, 0, 1);
-        layout.Controls.Add(_profile, 1, 1);
-        var hint = new Label { Text = S.AppRuleHint, AutoSize = true, MaximumSize = new(420, 0), ForeColor = SystemColors.GrayText, Padding = new(0, 8, 0, 0) };
-        layout.Controls.Add(hint, 0, 2);
-        layout.SetColumnSpan(hint, 2);
+        if (!programOnly)
+        {
+            layout.Controls.Add(new Label { Text = S.AppRuleProfile, AutoSize = true, Padding = new(0, 6, 6, 0) }, 0, 1);
+            layout.Controls.Add(_profile, 1, 1);
+            var hint = new Label { Text = S.AppRuleHint, AutoSize = true, MaximumSize = new(420, 0), ForeColor = SystemColors.GrayText, Padding = new(0, 8, 0, 0) };
+            layout.Controls.Add(hint, 0, 2);
+            layout.SetColumnSpan(hint, 2);
+        }
 
         var ok = new Button { Text = S.Ok, AutoSize = true };
         var cancel = new Button { Text = S.Cancel, DialogResult = DialogResult.Cancel, AutoSize = true };
@@ -65,9 +69,15 @@ internal sealed class AppRuleDialog : Form
     private void Accept()
     {
         string exe = ProfileStore.FileName(_exe.Text.Trim());
-        if (exe.Length == 0 || _profile.SelectedItem is not Profile profile) return;
+        if (exe.Length == 0) return;
+        string profileId = "";
+        if (_profile.Items.Count > 0)
+        {
+            if (_profile.SelectedItem is not Profile profile) return;
+            profileId = profile.Id;
+        }
         if (!exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) exe += ".exe";
-        Rule = new AppRule { Exe = exe, ProfileId = profile.Id };
+        Rule = new AppRule { Exe = exe, ProfileId = profileId };
         DialogResult = DialogResult.OK;
         Close();
     }

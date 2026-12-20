@@ -16,6 +16,9 @@ var tests = new (string Name, Action Body)[]
     ("frame: Caps Lock on the key or the letters", RenderTests.Caps),
     ("effects: flash, double flash, wave, fade", RenderTests.Effects),
     ("effects: scene reaches the new frame", RenderTests.SceneEnds),
+    ("hints: sets per program, Shift alone, combos", HintTests.Sets),
+    ("hints: frame with others kept, dimmed or off", HintTests.Frame),
+    ("hints: blink and storage", HintTests.BlinkAndStore),
     ("settings: app rules and game template", StoreTests.AppRules),
     ("profiles: per-language colours survive JSON and repair", StoreTests.PerLanguage),
     ("flash: rises, holds and returns", RenderTests.FlashCurve),
@@ -224,6 +227,94 @@ namespace K8Lighting.Tests
             var white = new Profile();
             white.Groups[KeyGroup.Letters] = new(0x00, 0xF0, 0x10);
             Assert.True(ColorQuality.HiddenFlashes(white).Contains(Lang.En), "green flash on green letters is reported");
+        }
+    }
+
+    internal static class HintTests
+    {
+        public static void Sets()
+        {
+            var o = new HintOptions();
+            o.Normalize();
+            IReadOnlyCollection<string> win = o.KeysFor("notepad.exe", Mods.Ctrl);
+            Assert.True(win.Contains("KeyC") && win.Contains("KeyV") && !win.Contains("Slash"), "Windows Ctrl set everywhere");
+            IReadOnlyCollection<string> php = o.KeysFor("PhpStorm64.exe", Mods.Ctrl);
+            Assert.True(php.Contains("KeyC") && php.Contains("Slash") && php.Contains("Space"), "PhpStorm adds to Windows");
+            Assert.True(o.KeysFor("phpstorm64.exe", Mods.Ctrl | Mods.Alt).Contains("KeyL"), "Ctrl+Alt+L reformat");
+            Assert.Equal(0, o.KeysFor("phpstorm64.exe", Mods.Shift).Count, "Shift alone off by default");
+            o.ShiftAlone = true;
+            Assert.True(o.KeysFor("phpstorm64.exe", Mods.Shift).Contains("F6"), "Shift alone when enabled");
+            Assert.Equal(0, o.KeysFor(null, Mods.None).Count, "nothing held");
+            o.Sets[0].Enabled = false;
+            Assert.True(!o.KeysFor("notepad.exe", Mods.Ctrl).Contains("KeyC"), "disabled set unused");
+            o.Sets[0].Enabled = true;
+            o.Sets.Single(s => s.Id == "phpstorm").ReplaceDefault = true;
+            Assert.True(!o.KeysFor("phpstorm64.exe", Mods.Ctrl).Contains("KeyO") || o.Sets.Single(s => s.Id == "phpstorm").KeysFor(Mods.Ctrl).Contains("KeyO"), "replace: only PhpStorm keys");
+            Assert.True(!o.KeysFor("phpstorm64.exe", Mods.Ctrl).Contains("KeyV"), "replace drops Windows Ctrl+V");
+            Assert.Equal("Ctrl+Alt+Shift", ModsText.Format(Mods.Shift | Mods.Ctrl | Mods.Alt), "canonical order");
+            Assert.True(ModsText.TryParse("shift+ctrl", out Mods m) && m == (Mods.Ctrl | Mods.Shift), "parse any order");
+            var set = new HintSet();
+            set.Toggle(Mods.Win, "KeyQ");
+            Assert.True(set.KeysFor(Mods.Win).Contains("KeyQ"), "toggle on");
+            set.Toggle(Mods.Win, "KeyQ");
+            Assert.Equal(0, set.Combos.Count, "toggle off removes the empty combo");
+        }
+
+        public static void Frame()
+        {
+            var o = new HintOptions();
+            var steady = Enumerable.Repeat(new Rgb(0, 0, 0xFF), 87).ToArray();
+            string[] keys = ["KeyC", "KeyV"];
+            int c = KeyMap.Get("KeyC").Led, q = KeyMap.Get("KeyQ").Led, ctrl = KeyMap.Get("ControlLeft").Led, esc = KeyMap.Get("Escape").Led;
+            Rgb[] off = HintRenderer.Apply(steady, o, Mods.Ctrl, keys, esc);
+            Assert.Equal(o.Color, off[c], "hint key");
+            Assert.Equal(Rgb.Black, off[q], "others off");
+            Assert.Equal(o.ModifierColor, off[ctrl], "held modifier");
+            Assert.Equal(steady[esc], off[esc], "indicator kept");
+            o.Others = HintOthers.Dim;
+            Assert.Equal(new Rgb(0, 0, 0x33), HintRenderer.Apply(steady, o, Mods.Ctrl, keys)[q], "dimmed to 20%");
+            o.Others = HintOthers.Keep;
+            Assert.Equal(steady[q], HintRenderer.Apply(steady, o, Mods.Ctrl, keys)[q], "kept");
+        }
+
+        public static void BlinkAndStore()
+        {
+            var on = Enumerable.Repeat(new Rgb(0xFF, 0xFF, 0), 87).ToArray();
+            var off = new Rgb[87];
+            var mask = HintRenderer.Mask(["KeyC"]);
+            var blink = new Blink(mask, off, 400);
+            int c = KeyMap.Get("KeyC").Led, v = KeyMap.Get("KeyV").Led;
+            Assert.Equal(on[c], blink.Apply(on, on, 100)[c], "on half");
+            Assert.Equal(Rgb.Black, blink.Apply(on, on, 300)[c], "off half");
+            Assert.Equal(on[v], blink.Apply(on, on, 300)[v], "unmasked steady");
+
+            string folder = Path.Combine(Path.GetTempPath(), "k8l-hints-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                var store = new ProfileStore(folder);
+                HintOptions fresh = store.LoadHints();
+                Assert.Equal(2, fresh.Sets.Count, "built-in sets when no file");
+                fresh.DelayMs = 99999;
+                fresh.Sets[0].Toggle(Mods.Win, "KeyQ");
+                fresh.Sets.Add(new HintSet { Name = "Mine", Programs = ["C:\\Tools\\x.exe", ""], Combos = new() { ["ctrl+nope"] = ["KeyA"], ["Alt"] = ["KeyA", "Nope"] } });
+                store.SaveHints(fresh);
+                HintOptions back = store.LoadHints();
+                Assert.Equal(HintOptions.MaxDelayMs, back.DelayMs, "delay clamped");
+                Assert.True(back.Sets[0].KeysFor(Mods.Win).Contains("KeyQ"), "edit kept");
+                HintSet mine = back.Sets.Single(s => s.Name == "Mine");
+                Assert.True(mine.Programs.SequenceEqual(["x.exe"]), "program file name only");
+                Assert.True(mine.Combos.Count == 1 && mine.KeysFor(Mods.Alt).SequenceEqual(["KeyA"]), "bad combos and keys dropped");
+                File.WriteAllText(Path.Combine(folder, "hints.json"), "{ broken");
+                var warnings = new List<string>();
+                Assert.Equal(2, store.LoadHints(warnings.Add).Sets.Count, "broken file: built-ins");
+                Assert.Equal(1, warnings.Count, "broken file reported");
+                Assert.True(!GameTemplates.All[1].Build("M").Hints && new Profile().Hints, "hints off in game profiles only");
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
         }
     }
 

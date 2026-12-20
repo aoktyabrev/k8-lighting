@@ -25,7 +25,7 @@ internal sealed class Strings
     public required string CapsLabel, CheckCaps, AppProfiles, AddRule, RemoveRule, AppRuleTitle, AppRuleProgram,
         AppRuleProfile, AppRuleHint, Browse, BlankOnDisplayOff, BlankOnDisplayOffTip, BlankOnSleep, BlankOnSleepTip, GameName, ShownByApp;
 
-    public required string ExtendLettersTip, TabLighting, TabPrograms, GameTemplates, GameTemplatesHint, CreateProfile, CreateAndBind,
+    public required string ProgramTitle, TabHints, Advanced, AdvancedTip, QuickSwitch, QuickSwitchTip, ExtendLettersTip, TabLighting, TabPrograms, GameTemplates, GameTemplatesHint, CreateProfile, CreateAndBind,
         TemplatePrograms, TemplateAnyProgram;
 
     public required Dictionary<string, string> TemplateInfo;
@@ -115,6 +115,12 @@ internal sealed class Strings
         ScopeReset = "Сбросить {0} к общим",
         AsCommon = "Как для всех языков",
         ScopeResetConfirm = "Убрать все цвета, заданные только для {0}?",
+        ProgramTitle = "Программа",
+        TabHints = "Подсказки",
+        Advanced = "Все настройки",
+        AdvancedTip = "Показать и тонкие настройки: порог быстрого переключения, притушение, мигание, отдельные сочетания и другое.",
+        QuickSwitch = "мс — быстрое переключение без эффекта",
+        QuickSwitchTip = "Если язык переключили снова раньше, чем через это время, эффект не повторяется — только плавная смена цвета.",
         TabLighting = "Подсветка",
         TabPrograms = "Игры и программы",
         GameTemplates = "Шаблоны игр",
@@ -243,6 +249,12 @@ internal sealed class Strings
         ScopeReset = "Reset {0} to common",
         AsCommon = "As for all languages",
         ScopeResetConfirm = "Remove every colour set only for {0}?",
+        ProgramTitle = "Program",
+        TabHints = "Hints",
+        Advanced = "All settings",
+        AdvancedTip = "Also show fine settings: the quick switch threshold, dimming, blinking, more combinations and so on.",
+        QuickSwitch = "ms — quick switch without the effect",
+        QuickSwitchTip = "A switch sooner than this after the previous one does not repeat the effect; the colours only fade.",
         TabLighting = "Lighting",
         TabPrograms = "Games and programs",
         GameTemplates = "Game templates",
