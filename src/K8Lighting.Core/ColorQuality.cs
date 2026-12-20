@@ -64,11 +64,25 @@ public static class ColorQuality
     public static IReadOnlyList<Rgb> PoorColors(Profile profile) =>
         profile.AllColors().Where(c => Rate(c) == ColorRating.Poor).Distinct().ToList();
 
-    /// <summary>Languages whose flash would hardly be seen on letters of the Letters colour.</summary>
+    /// <summary>
+    /// Languages a switch to which would hardly be seen. A switch shows when the
+    /// effect's accent colour stands out on the language's letters, or when the
+    /// letters themselves change colour coming from the other language. The smooth
+    /// change has no accent, so only the letter colours count for it.
+    /// </summary>
     public static IReadOnlyList<Lang> HiddenFlashes(Profile profile)
     {
-        return profile.Language.Colors.Where(p => !Distinct(p.Value, profile.GroupColor(KeyGroup.Letters, p.Key)))
-            .Select(p => p.Key).OrderBy(l => l).ToList();
+        var hidden = new List<Lang>();
+        foreach (Lang lang in Languages.All)
+        {
+            Rgb letters = profile.GroupColor(KeyGroup.Letters, lang);
+            bool accent = profile.Language.Effect != LanguageEffect.Fade &&
+                Distinct(profile.Language.Colors.GetValueOrDefault(lang), letters);
+            if (accent) continue;
+            if (Languages.All.Any(other => other != lang && !Distinct(letters, profile.GroupColor(KeyGroup.Letters, other))))
+                hidden.Add(lang);
+        }
+        return hidden;
     }
 
     /// <summary>True when the Caps Lock colour can hardly be told from what it replaces.</summary>

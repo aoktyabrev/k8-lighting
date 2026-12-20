@@ -74,6 +74,7 @@ public sealed class ColorSet
     public Dictionary<KeyGroup, Rgb> Groups { get; set; } = [];
     public Dictionary<string, Rgb> Keys { get; set; } = new(StringComparer.Ordinal);
 
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool IsEmpty => Groups.Count == 0 && Keys.Count == 0;
 
     public ColorSet Clone() => new() { Groups = new(Groups), Keys = new(Keys, StringComparer.Ordinal) };

@@ -25,6 +25,7 @@ var tests = new (string Name, Action Body)[]
     ("colour clean-up removes faint tints only", ColorTests.Clean),
     ("built-in profiles: calm colours, visible flashes", ColorTests.BuiltIns),
     ("built-in profiles saved by 0.1 are upgraded", ColorTests.Upgrade),
+    ("switch check: letters coloured per language", ColorTests.LettersPerLanguage),
     ("protocol: SET_LEDS chunks of 15", ProtocolTests.Chunks),
     ("protocol: rejects bad replies", ProtocolTests.Replies),
     ("session: handshake reads mode and colours", SessionTests.Handshake),
@@ -191,6 +192,26 @@ namespace K8Lighting.Tests
             }
         }
 
+        public static void LettersPerLanguage()
+        {
+            var p = new Profile();
+            p.Groups[KeyGroup.Letters] = new(0x00, 0xFF, 0x00);
+            p.Language.Colors[Lang.En] = new(0x00, 0xFF, 0x00);
+            p.Language.Colors[Lang.Ru] = new(0x00, 0xFF, 0xFF);
+            p.Language.Colors[Lang.Ua] = new(0xFF, 0xFF, 0x00);
+            p.SetGroup(KeyGroup.Letters, new(0x00, 0xFF, 0xFF), Lang.Ru);
+            p.SetGroup(KeyGroup.Letters, new(0xFF, 0xFF, 0x00), Lang.Ua);
+            foreach (LanguageEffect e in Enum.GetValues<LanguageEffect>())
+            {
+                p.Language.Effect = e;
+                Assert.Equal(0, ColorQuality.HiddenFlashes(p).Count, $"{e}: letters in the language colour are a visible switch");
+            }
+            p.ClearLanguage(Lang.Ua);
+            p.Language.Effect = LanguageEffect.Fade;
+            Assert.True(ColorQuality.HiddenFlashes(p).SequenceEqual([Lang.En, Lang.Ua]), "fade: EN and UA letters alike");
+            Assert.True(!System.Text.Json.JsonSerializer.Serialize(new ColorSet(), ProfileStore.Json).Contains("isEmpty", StringComparison.Ordinal), "IsEmpty not stored");
+        }
+
         public static void BuiltIns()
         {
             foreach (Profile p in Profile.BuiltIns())
@@ -291,7 +312,12 @@ namespace K8Lighting.Tests
             Assert.Equal(Letter, At(Renderer.Frame(p, ruLetters), "KeyA"), "RU back to common");
             var q = new Profile();
             q.SetGroup(KeyGroup.Letters, q.Language.Colors[Lang.Ua], Lang.Ua);
-            Assert.True(ColorQuality.HiddenFlashes(q).SequenceEqual([Lang.Ua]), "UA flash hidden on UA letters");
+            Assert.Equal(0, ColorQuality.HiddenFlashes(q).Count, "UA letters in the UA colour: the letters change, the switch shows");
+            q.Groups[KeyGroup.Letters] = q.Language.Colors[Lang.Ua];
+            Assert.True(ColorQuality.HiddenFlashes(q).SequenceEqual([Lang.Ua]), "same letters everywhere and the UA accent on them: hidden");
+            q.Groups[KeyGroup.Letters] = new(0x00, 0x80, 0xFF);
+            q.Language.Effect = LanguageEffect.Fade;
+            Assert.True(ColorQuality.HiddenFlashes(q).SequenceEqual([Lang.En, Lang.Ru]), "fade: EN and RU share letter colours, UA differs");
             q.SetGroup(KeyGroup.Space, new(0xFF, 0xFF, 0xFF), Lang.En);
             Assert.Equal(1, ColorQuality.PoorColors(q).Count, "white in EN colours is reported");
             q.SetGroup(KeyGroup.Numbers, new(0xE0, 0x10, 0x00), Lang.En);
