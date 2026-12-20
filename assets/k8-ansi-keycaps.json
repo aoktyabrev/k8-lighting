@@ -1,0 +1,611 @@
+[
+  {
+    "id": "Escape",
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F1",
+    "x": 2,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F2",
+    "x": 3,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F3",
+    "x": 4,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F4",
+    "x": 5,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F5",
+    "x": 6.5,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F6",
+    "x": 7.5,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F7",
+    "x": 8.5,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F8",
+    "x": 9.5,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F9",
+    "x": 11,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F10",
+    "x": 12,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F11",
+    "x": 13,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "F12",
+    "x": 14,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "PrintScreen",
+    "x": 15.5,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "ScrollLockAssistant",
+    "x": 16.5,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Backlight",
+    "x": 17.5,
+    "y": 0,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Backquote",
+    "x": 0,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Digit1",
+    "x": 1,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Digit2",
+    "x": 2,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Digit3",
+    "x": 3,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Digit4",
+    "x": 4,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Digit5",
+    "x": 5,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Digit6",
+    "x": 6,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Digit7",
+    "x": 7,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Digit8",
+    "x": 8,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Digit9",
+    "x": 9,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Digit0",
+    "x": 10,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Minus",
+    "x": 11,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Equal",
+    "x": 12,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Backspace",
+    "x": 13,
+    "y": 1.5,
+    "width": 2,
+    "height": 1
+  },
+  {
+    "id": "Insert",
+    "x": 15.5,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Home",
+    "x": 16.5,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "PageUp",
+    "x": 17.5,
+    "y": 1.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Tab",
+    "x": 0,
+    "y": 2.5,
+    "width": 1.5,
+    "height": 1
+  },
+  {
+    "id": "KeyQ",
+    "x": 1.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyW",
+    "x": 2.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyE",
+    "x": 3.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyR",
+    "x": 4.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyT",
+    "x": 5.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyY",
+    "x": 6.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyU",
+    "x": 7.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyI",
+    "x": 8.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyO",
+    "x": 9.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyP",
+    "x": 10.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "BracketLeft",
+    "x": 11.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "BracketRight",
+    "x": 12.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Backslash",
+    "x": 13.5,
+    "y": 2.5,
+    "width": 1.5,
+    "height": 1
+  },
+  {
+    "id": "Delete",
+    "x": 15.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "End",
+    "x": 16.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "PageDown",
+    "x": 17.5,
+    "y": 2.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "CapsLock",
+    "x": 0,
+    "y": 3.5,
+    "width": 1.75,
+    "height": 1
+  },
+  {
+    "id": "KeyA",
+    "x": 1.75,
+    "y": 3.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyS",
+    "x": 2.75,
+    "y": 3.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyD",
+    "x": 3.75,
+    "y": 3.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyF",
+    "x": 4.75,
+    "y": 3.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyG",
+    "x": 5.75,
+    "y": 3.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyH",
+    "x": 6.75,
+    "y": 3.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyJ",
+    "x": 7.75,
+    "y": 3.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyK",
+    "x": 8.75,
+    "y": 3.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyL",
+    "x": 9.75,
+    "y": 3.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Semicolon",
+    "x": 10.75,
+    "y": 3.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Quote",
+    "x": 11.75,
+    "y": 3.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Enter",
+    "x": 12.75,
+    "y": 3.5,
+    "width": 2.25,
+    "height": 1
+  },
+  {
+    "id": "ShiftLeft",
+    "x": 0,
+    "y": 4.5,
+    "width": 2.25,
+    "height": 1
+  },
+  {
+    "id": "KeyZ",
+    "x": 2.25,
+    "y": 4.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyX",
+    "x": 3.25,
+    "y": 4.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyC",
+    "x": 4.25,
+    "y": 4.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyV",
+    "x": 5.25,
+    "y": 4.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyB",
+    "x": 6.25,
+    "y": 4.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyN",
+    "x": 7.25,
+    "y": 4.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "KeyM",
+    "x": 8.25,
+    "y": 4.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Comma",
+    "x": 9.25,
+    "y": 4.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Period",
+    "x": 10.25,
+    "y": 4.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "Slash",
+    "x": 11.25,
+    "y": 4.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "ShiftRight",
+    "x": 12.25,
+    "y": 4.5,
+    "width": 2.75,
+    "height": 1
+  },
+  {
+    "id": "ArrowUp",
+    "x": 16.5,
+    "y": 4.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "ControlLeft",
+    "x": 0,
+    "y": 5.5,
+    "width": 1.25,
+    "height": 1
+  },
+  {
+    "id": "MetaLeft",
+    "x": 1.25,
+    "y": 5.5,
+    "width": 1.25,
+    "height": 1
+  },
+  {
+    "id": "AltLeft",
+    "x": 2.5,
+    "y": 5.5,
+    "width": 1.25,
+    "height": 1
+  },
+  {
+    "id": "Space",
+    "x": 3.75,
+    "y": 5.5,
+    "width": 6.25,
+    "height": 1
+  },
+  {
+    "id": "AltRight",
+    "x": 10.0,
+    "y": 5.5,
+    "width": 1.25,
+    "height": 1
+  },
+  {
+    "id": "MetaRight",
+    "x": 11.25,
+    "y": 5.5,
+    "width": 1.25,
+    "height": 1
+  },
+  {
+    "id": "Fn",
+    "x": 12.5,
+    "y": 5.5,
+    "width": 1.25,
+    "height": 1
+  },
+  {
+    "id": "ControlRight",
+    "x": 13.75,
+    "y": 5.5,
+    "width": 1.25,
+    "height": 1
+  },
+  {
+    "id": "ArrowLeft",
+    "x": 15.5,
+    "y": 5.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "ArrowDown",
+    "x": 16.5,
+    "y": 5.5,
+    "width": 1,
+    "height": 1
+  },
+  {
+    "id": "ArrowRight",
+    "x": 17.5,
+    "y": 5.5,
+    "width": 1,
+    "height": 1
+  }
+]

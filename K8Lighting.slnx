@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/K8Lighting.Core/K8Lighting.Core.csproj" />
+  <Project Path="src/K8Lighting.Windows/K8Lighting.Windows.csproj" />
+  <Project Path="src/K8Lighting.App/K8Lighting.App.csproj" />
+  <Project Path="tests/K8Lighting.Tests/K8Lighting.Tests.csproj" />
+</Solution>

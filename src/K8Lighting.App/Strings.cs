@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Artem Oktyabrev
+using System.Globalization;
+using K8Lighting.Core;
+
+namespace K8Lighting.App;
+
+/// <summary>User interface text: Russian for ru/uk Windows, English otherwise.</summary>
+internal sealed class Strings
+{
+    public static Strings Current { get; } = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName is "ru" or "uk"
+        ? Russian() : English();
+
+    public required string AppName, Profiles, NewProfile, Copy, Rename, Delete, Import, Export, NewProfileName,
+        RenamePrompt, DeleteConfirm, LastProfile, GroupColors, Selected, SelectedNone, SetColor, ResetToGroup,
+        SelectAll, Brightness, LanguageIndication, ExtendLetters, IndicatorKey, Flash, FlashMs, TestFlash, Preview,
+        Auto, Pause, Resume, Searching, Connected, Paused, TookOver, Error, Settings, StartWithWindows,
+        StartMinimized, CloseToTray, Open, Exit, TrayHint, OnboardHint, ImportFailed, SaveFailed, Language,
+        ClassicName, NightName, ContrastName, CopySuffix, Ok, Cancel, KeyboardHint, ColorFor, SelectedKeys;
+
+    public required Dictionary<KeyGroup, string> Groups;
+
+    public string Group(KeyGroup group) => Groups[group];
+
+    private static Strings Russian() => new()
+    {
+        AppName = "K8 Lighting",
+        Profiles = "Профили",
+        NewProfile = "Новый",
+        Copy = "Копия",
+        Rename = "Имя…",
+        Delete = "Удалить",
+        Import = "Импорт…",
+        Export = "Экспорт…",
+        NewProfileName = "Новый профиль",
+        RenamePrompt = "Название профиля:",
+        DeleteConfirm = "Удалить профиль «{0}»?",
+        LastProfile = "Последний профиль удалить нельзя.",
+        GroupColors = "Цвета групп",
+        Selected = "Выбрано клавиш: {0}",
+        SelectedNone = "Щёлкните клавишу (Ctrl — несколько, рамка — область)",
+        SetColor = "Цвет…",
+        ResetToGroup = "Как у группы",
+        SelectAll = "Выбрать",
+        Brightness = "Яркость",
+        LanguageIndication = "Индикация языка",
+        ExtendLetters = "Все буквы языка — цветом букв",
+        IndicatorKey = "Клавиша-индикатор:",
+        Flash = "Вспышка букв при смене языка",
+        FlashMs = "мс",
+        TestFlash = "Показать",
+        Preview = "Показать на схеме:",
+        Auto = "Текущий",
+        Pause = "Пауза",
+        Resume = "Продолжить",
+        Searching = "Клавиатура не найдена — подключите K8 кабелем",
+        Connected = "Подключено: {0}",
+        Paused = "Пауза — подсветкой управляет клавиатура",
+        TookOver = "Пауза — профиль выбран на клавиатуре",
+        Error = "Нет связи: {0}",
+        Settings = "Настройки",
+        StartWithWindows = "Запускать с Windows",
+        StartMinimized = "Запускать свёрнутым в трей",
+        CloseToTray = "Закрывать в трей",
+        Open = "Открыть",
+        Exit = "Выход",
+        TrayHint = "K8 Lighting работает в трее. Выход — через меню значка.",
+        OnboardHint = "Профили хранятся на компьютере. Сохранить текущую подсветку в клавиатуру (для Bluetooth): Fn+Shift+4…7 по кабелю.",
+        ImportFailed = "Не удалось импортировать: {0}",
+        SaveFailed = "Не удалось сохранить: {0}",
+        Language = "Язык",
+        ClassicName = "Классика",
+        NightName = "Ночь",
+        ContrastName = "Контраст",
+        CopySuffix = " (копия)",
+        Ok = "OK",
+        Cancel = "Отмена",
+        KeyboardHint = "Схема показывает подсветку для выбранного языка",
+        ColorFor = "Цвет: {0}",
+        SelectedKeys = "Выбранные клавиши",
+        Groups = new()
+        {
+            [KeyGroup.Letters] = "Буквы",
+            [KeyGroup.Numbers] = "Цифры",
+            [KeyGroup.Symbols] = "Символы",
+            [KeyGroup.Function] = "F1–F12",
+            [KeyGroup.Modifiers] = "Модификаторы",
+            [KeyGroup.Navigation] = "Навигация",
+            [KeyGroup.Special] = "Esc, Tab, Enter…",
+            [KeyGroup.Space] = "Пробел",
+        },
+    };
+
+    private static Strings English() => new()
+    {
+        AppName = "K8 Lighting",
+        Profiles = "Profiles",
+        NewProfile = "New",
+        Copy = "Copy",
+        Rename = "Name…",
+        Delete = "Delete",
+        Import = "Import…",
+        Export = "Export…",
+        NewProfileName = "New profile",
+        RenamePrompt = "Profile name:",
+        DeleteConfirm = "Delete profile \"{0}\"?",
+        LastProfile = "The last profile cannot be deleted.",
+        GroupColors = "Group colours",
+        Selected = "Keys selected: {0}",
+        SelectedNone = "Click a key (Ctrl for several, drag for an area)",
+        SetColor = "Colour…",
+        ResetToGroup = "Use group colour",
+        SelectAll = "Select",
+        Brightness = "Brightness",
+        LanguageIndication = "Language indication",
+        ExtendLetters = "All letters of the language in the Letters colour",
+        IndicatorKey = "Indicator key:",
+        Flash = "Flash the letters on a language switch",
+        FlashMs = "ms",
+        TestFlash = "Show",
+        Preview = "Show on the layout:",
+        Auto = "Current",
+        Pause = "Pause",
+        Resume = "Resume",
+        Searching = "Keyboard not found — connect the K8 by cable",
+        Connected = "Connected: {0}",
+        Paused = "Paused — the keyboard controls its lighting",
+        TookOver = "Paused — a profile was chosen on the keyboard",
+        Error = "No connection: {0}",
+        Settings = "Settings",
+        StartWithWindows = "Start with Windows",
+        StartMinimized = "Start minimized to the tray",
+        CloseToTray = "Close to the tray",
+        Open = "Open",
+        Exit = "Exit",
+        TrayHint = "K8 Lighting keeps running in the tray. Exit from the icon's menu.",
+        OnboardHint = "Profiles are kept on this computer. To store the current lighting in the keyboard (for Bluetooth) press Fn+Shift+4…7 on cable.",
+        ImportFailed = "Import failed: {0}",
+        SaveFailed = "Saving failed: {0}",
+        Language = "Language",
+        ClassicName = "Classic",
+        NightName = "Night",
+        ContrastName = "Contrast",
+        CopySuffix = " (copy)",
+        Ok = "OK",
+        Cancel = "Cancel",
+        KeyboardHint = "The layout shows the lighting for the chosen language",
+        ColorFor = "Colour: {0}",
+        SelectedKeys = "Selected keys",
+        Groups = new()
+        {
+            [KeyGroup.Letters] = "Letters",
+            [KeyGroup.Numbers] = "Digits",
+            [KeyGroup.Symbols] = "Symbols",
+            [KeyGroup.Function] = "F1–F12",
+            [KeyGroup.Modifiers] = "Modifiers",
+            [KeyGroup.Navigation] = "Navigation",
+            [KeyGroup.Special] = "Esc, Tab, Enter…",
+            [KeyGroup.Space] = "Space",
+        },
+    };
+}

@@ -1,0 +1,446 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Artem Oktyabrev
+using System.Diagnostics;
+using K8Lighting.Core;
+using K8Lighting.Tests;
+
+var tests = new (string Name, Action Body)[]
+{
+    ("key map has 87 keys in LED order", KeyMapTests.Layout),
+    ("standard letters: EN 26, RU 33, UA 32", LetterTests.Counts),
+    ("letter text detection", LetterTests.Text),
+    ("frame: letters extend per language", RenderTests.Extend),
+    ("frame: extension off keeps symbol colours", RenderTests.NoExtend),
+    ("frame: per-key colour and indicator key", RenderTests.KeysAndIndicator),
+    ("flash: rises, holds and returns", RenderTests.FlashCurve),
+    ("flash: only letter keys change", RenderTests.FlashMask),
+    ("colour parse and format", RenderTests.Colours),
+    ("protocol: SET_LEDS chunks of 15", ProtocolTests.Chunks),
+    ("protocol: rejects bad replies", ProtocolTests.Replies),
+    ("session: handshake reads mode and colours", SessionTests.Handshake),
+    ("session: sends only changed keys, volatile only", SessionTests.Diff),
+    ("session: brightness change resends mode", SessionTests.Brightness),
+    ("session: restore gives back colours and mode", SessionTests.Restore),
+    ("session: wrong geometry is refused", SessionTests.Geometry),
+    ("session: wrong protocol version is refused", SessionTests.Version),
+    ("session: stale replies are skipped", SessionTests.Stale),
+    ("session: silent keyboard times out", SessionTests.Silent),
+    ("profiles: JSON round trip and repair", StoreTests.RoundTrip),
+    ("profiles: corrupt files are skipped", StoreTests.Corrupt),
+    ("engine: connects, shows and restores on exit", EngineTests.Lifecycle),
+    ("engine: reconnects after unplug", EngineTests.Reconnect),
+    ("engine: steps aside when the keyboard changes mode", EngineTests.TakeOver),
+    ("engine: pause restores and resume retakes", EngineTests.PauseResume),
+};
+
+string? filter = args.Length > 0 ? args[0] : null;
+int failed = 0, run = 0;
+foreach (var (name, body) in tests)
+{
+    if (filter is not null && !name.Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
+    ++run;
+    try
+    {
+        body();
+        Console.WriteLine($"PASS {name}");
+    }
+    catch (Exception e)
+    {
+        ++failed;
+        Console.WriteLine($"FAIL {name}: {e.Message}");
+    }
+}
+Console.WriteLine(failed == 0 ? $"All {run} tests passed." : $"{failed} of {run} tests failed.");
+return failed == 0 ? 0 : 1;
+
+namespace K8Lighting.Tests
+{
+    internal static class Assert
+    {
+        public static void True(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+
+        public static void Equal<T>(T expected, T actual, string what)
+        {
+            if (!EqualityComparer<T>.Default.Equals(expected, actual))
+                throw new InvalidOperationException($"{what}: expected {expected}, got {actual}");
+        }
+
+        public static void Throws<T>(Action action, string what) where T : Exception
+        {
+            try { action(); }
+            catch (T) { return; }
+            throw new InvalidOperationException($"{what}: expected {typeof(T).Name}");
+        }
+
+        public static void Eventually(Func<bool> condition, string what, int timeoutMs = 5000)
+        {
+            var watch = Stopwatch.StartNew();
+            while (watch.ElapsedMilliseconds < timeoutMs)
+            {
+                if (condition()) return;
+                Thread.Sleep(10);
+            }
+            throw new InvalidOperationException($"Timed out: {what}");
+        }
+    }
+
+    internal static class KeyMapTests
+    {
+        public static void Layout()
+        {
+            Assert.Equal(87, KeyMap.Keys.Count, "keys");
+            Assert.True(KeyMap.Keys.Select((k, i) => k.Led == i).All(x => x), "LED order");
+            Assert.Equal(KeyGroup.Special, KeyMap.Get("Escape").Group, "Esc group");
+            Assert.Equal(KeyGroup.Space, KeyMap.Get("Space").Group, "Space group");
+            Assert.Equal(26, KeyMap.Keys.Count(k => k.Group == KeyGroup.Letters), "letter keys");
+        }
+    }
+
+    internal static class LetterTests
+    {
+        public static void Counts()
+        {
+            Assert.Equal(26, LetterLayout.Standard(Lang.En).Count, "EN");
+            Assert.Equal(33, LetterLayout.Standard(Lang.Ru).Count, "RU");
+            Assert.Equal(32, LetterLayout.Standard(Lang.Ua).Count, "UA");
+            Assert.Equal("Ё", LetterLayout.Standard(Lang.Ru).Labels["Backquote"], "RU yo");
+            Assert.Equal("Ї", LetterLayout.Standard(Lang.Ua).Labels["BracketRight"], "UA yi");
+            Assert.True(!LetterLayout.Standard(Lang.Ua).IsLetter("Backquote"), "UA apostrophe is not a letter");
+        }
+
+        public static void Text()
+        {
+            Assert.True(LetterLayout.IsLetterText("ж"), "cyrillic");
+            Assert.True(LetterLayout.IsLetterText("q"), "latin");
+            Assert.True(!LetterLayout.IsLetterText("["), "bracket");
+            Assert.True(!LetterLayout.IsLetterText("'"), "apostrophe");
+            Assert.True(!LetterLayout.IsLetterText(""), "empty");
+            Assert.True(!LetterLayout.IsLetterText("ab"), "two letters");
+        }
+    }
+
+    internal static class RenderTests
+    {
+        private static readonly Rgb Letter = new(255, 255, 255), Symbol = new(1, 2, 3);
+
+        private static Profile Make()
+        {
+            var p = new Profile();
+            p.Groups[KeyGroup.Letters] = Letter;
+            p.Groups[KeyGroup.Symbols] = Symbol;
+            return p;
+        }
+
+        private static Rgb At(Rgb[] frame, string id) => frame[KeyMap.Get(id).Led];
+
+        public static void Extend()
+        {
+            Profile p = Make();
+            Rgb[] en = Renderer.Frame(p, LetterLayout.Standard(Lang.En));
+            Rgb[] ru = Renderer.Frame(p, LetterLayout.Standard(Lang.Ru));
+            Rgb[] ua = Renderer.Frame(p, LetterLayout.Standard(Lang.Ua));
+            Assert.Equal(Symbol, At(en, "BracketLeft"), "EN [");
+            Assert.Equal(Letter, At(ru, "BracketLeft"), "RU х");
+            Assert.Equal(Letter, At(ru, "Backquote"), "RU ё");
+            Assert.Equal(Symbol, At(ua, "Backquote"), "UA apostrophe");
+            Assert.Equal(Letter, At(ua, "Quote"), "UA є");
+            Assert.Equal(Symbol, At(ru, "Slash"), "RU . stays a symbol");
+        }
+
+        public static void NoExtend()
+        {
+            Profile p = Make();
+            p.Language.ExtendLetters = false;
+            Assert.Equal(Symbol, At(Renderer.Frame(p, LetterLayout.Standard(Lang.Ru)), "Semicolon"), "RU ж");
+        }
+
+        public static void KeysAndIndicator()
+        {
+            Profile p = Make();
+            p.Keys["KeyF"] = new(9, 9, 9);
+            p.Language.IndicatorKey = "CapsLock";
+            Rgb[] ru = Renderer.Frame(p, LetterLayout.Standard(Lang.Ru));
+            Assert.Equal(new Rgb(9, 9, 9), At(ru, "KeyF"), "own colour");
+            Assert.Equal(p.Language.Colors[Lang.Ru], At(ru, "CapsLock"), "indicator");
+            Assert.Equal(p.Groups[KeyGroup.Special], At(ru, "Escape"), "Esc back to group");
+            p.Language.IndicatorEnabled = false;
+            Assert.Equal(p.Groups[KeyGroup.Special], At(Renderer.Frame(p, LetterLayout.Standard(Lang.Ru)), "CapsLock"), "off");
+        }
+
+        public static void FlashCurve()
+        {
+            var f = new Flash(new bool[87], new(255, 0, 0), 400);
+            Assert.Equal(0.0, f.Strength(-1), "before");
+            Assert.True(f.Strength(30) is > 0 and < 1, "rising");
+            Assert.Equal(1.0, f.Strength(100), "hold");
+            Assert.True(f.Strength(300) is > 0 and < 1, "falling");
+            Assert.True(f.Strength(250) > f.Strength(350), "monotonic fall");
+            Assert.Equal(0.0, f.Strength(400), "after");
+        }
+
+        public static void FlashMask()
+        {
+            Profile p = Make();
+            LetterLayout ru = LetterLayout.Standard(Lang.Ru);
+            Rgb[] steady = Renderer.Frame(p, ru);
+            var flash = new Flash(Renderer.LetterMask(ru), new(255, 0, 0), 400);
+            Rgb[] peak = flash.Apply(steady, 100);
+            Assert.Equal(new Rgb(255, 0, 0), At(peak, "Comma"), "RU б flashes");
+            Assert.Equal(At(steady, "Digit1"), At(peak, "Digit1"), "digits steady");
+            Assert.Equal(At(steady, "Space"), At(peak, "Space"), "space steady");
+            Assert.True(flash.Apply(steady, 400).SequenceEqual(steady), "back to steady");
+        }
+
+        public static void Colours()
+        {
+            Assert.Equal(new Rgb(0x12, 0xAB, 0xFF), Rgb.Parse("#12abff"), "parse");
+            Assert.Equal("#12ABFF", new Rgb(0x12, 0xAB, 0xFF).ToHex(), "format");
+            Assert.True(!Rgb.TryParse("#12345", out _), "short");
+            Assert.Equal(new Rgb(128, 0, 0), Rgb.Lerp(Rgb.Black, new(255, 0, 0), 0.5), "lerp");
+        }
+    }
+
+    internal static class ProtocolTests
+    {
+        public static void Chunks()
+        {
+            var leds = Enumerable.Range(0, 33).Select(i => (i, new Rgb(1, 2, 3))).ToList();
+            List<byte[]> reports = Protocol.SetLedsRequests(leds);
+            Assert.Equal(3, reports.Count, "reports");
+            Assert.Equal((byte)15, reports[0][2], "first count");
+            Assert.Equal((byte)3, reports[2][2], "last count");
+            Assert.True(reports.All(r => r.Length == 65 && r[0] == 0 && r[1] == Protocol.SetLeds), "framing");
+            Assert.Throws<ArgumentOutOfRangeException>(() => Protocol.SetLedsRequests([(87, Rgb.Black)]), "index");
+            Assert.Equal((byte)0, Protocol.SetModeRequest(new(41, 1, 2, 3, 4))[7], "never EEPROM");
+        }
+
+        public static void Replies()
+        {
+            var reply = new byte[65];
+            reply[1] = Protocol.GetModeInfo;
+            reply[64] = Protocol.EndOfMessage;
+            Protocol.Payload(reply, Protocol.GetModeInfo);
+            Assert.Throws<ProtocolException>(() => Protocol.Payload(reply, Protocol.GetLedInfo), "wrong command");
+            reply[63] = Protocol.Failure;
+            Assert.Throws<ProtocolException>(() => Protocol.Payload(reply, Protocol.GetModeInfo), "failure");
+            reply[63] = 0;
+            reply[1] = Protocol.SetMode;
+            Assert.Throws<ProtocolException>(() => Protocol.Payload(reply, Protocol.SetMode), "set mode needs success");
+            Assert.Throws<ProtocolException>(() => Protocol.Payload(new byte[64], Protocol.GetModeInfo), "length");
+        }
+    }
+
+    internal static class SessionTests
+    {
+        private static DeviceSession Open(FakeKeyboard kb) => DeviceSession.Open(kb, kb.Enumerate().First(DeviceSession.Matches));
+
+        public static void Handshake()
+        {
+            var kb = new FakeKeyboard();
+            using DeviceSession s = Open(kb);
+            Assert.Equal("v1.0.0-beta.3", s.Info.Firmware, "firmware");
+            Assert.Equal("K8", s.Info.Product, "product");
+            Assert.Equal((byte)3, s.Previous.Mode, "previous mode");
+            Assert.Equal(0, kb.SetModeReports + kb.SetLedsReports, "handshake changes nothing");
+        }
+
+        public static void Diff()
+        {
+            var kb = new FakeKeyboard();
+            using DeviceSession s = Open(kb);
+            var frame = Enumerable.Repeat(new Rgb(10, 20, 30), 87).ToArray();
+            s.Show(frame, 200);
+            Assert.Equal(Protocol.DirectMode, kb.Mode, "direct");
+            Assert.Equal((byte)200, kb.Value, "brightness");
+            Assert.Equal(6, kb.SetLedsReports, "full frame in 6 reports");
+            Assert.True(kb.Direct.All(c => c == new Rgb(10, 20, 30)), "all set");
+            frame[5] = new(1, 1, 1);
+            s.Show(frame, 200);
+            Assert.Equal(7, kb.SetLedsReports, "one more report");
+            s.Show(frame, 200);
+            Assert.Equal(7, kb.SetLedsReports, "nothing for an identical frame");
+            Assert.Equal(1, kb.SetModeReports, "mode sent once");
+            Assert.Equal(0, kb.EepromWrites, "volatile");
+        }
+
+        public static void Brightness()
+        {
+            var kb = new FakeKeyboard();
+            using DeviceSession s = Open(kb);
+            var frame = new Rgb[87];
+            s.Show(frame, 100);
+            s.Show(frame, 50);
+            Assert.Equal(2, kb.SetModeReports, "mode resent");
+            Assert.Equal((byte)50, kb.Value, "value");
+            Assert.Equal((byte)10, kb.Hue, "hue kept");
+        }
+
+        public static void Restore()
+        {
+            var kb = new FakeKeyboard();
+            Rgb[] before = (Rgb[])kb.Direct.Clone();
+            using DeviceSession s = Open(kb);
+            s.Show(Enumerable.Repeat(new Rgb(9, 9, 9), 87).ToArray(), 200);
+            s.Restore();
+            Assert.Equal((byte)3, kb.Mode, "mode back");
+            Assert.Equal((byte)150, kb.Value, "brightness back");
+            Assert.True(kb.Direct.SequenceEqual(before), "colours back");
+            Assert.Equal(0, kb.EepromWrites, "volatile");
+        }
+
+        public static void Geometry()
+        {
+            var kb = new FakeKeyboard { WrongGeometry = true };
+            Assert.Throws<ProtocolException>(() => Open(kb), "geometry");
+            Assert.Equal(0, kb.SetModeReports + kb.SetLedsReports, "nothing written");
+        }
+
+        public static void Version()
+        {
+            var kb = new FakeKeyboard { ProtocolVersion = 0x0C };
+            Assert.Throws<ProtocolException>(() => Open(kb), "version");
+        }
+
+        public static void Stale()
+        {
+            var kb = new FakeKeyboard { StaleRepliesBeforeAnswer = 2 };
+            using DeviceSession s = Open(kb);
+            Assert.Equal((byte)3, s.ReadMode().Mode, "answer after stale replies");
+        }
+
+        public static void Silent()
+        {
+            var kb = new FakeKeyboard { Silent = true };
+            Assert.Throws<ProtocolException>(() => Open(kb), "no reply");
+        }
+    }
+
+    internal static class StoreTests
+    {
+        private static string TempFolder() => Directory.CreateTempSubdirectory("k8lighting-").FullName;
+
+        public static void RoundTrip()
+        {
+            string folder = TempFolder();
+            try
+            {
+                var store = new ProfileStore(folder);
+                Assert.Equal(3, store.LoadProfiles().Count, "built-ins when empty");
+                var p = new Profile { Name = "  Mine  ", Brightness = 77 };
+                p.Keys["KeyQ"] = new(1, 2, 3);
+                p.Language.Colors[Lang.Ua] = new(4, 5, 6);
+                p.Language.IndicatorKey = "Tab";
+                store.SaveProfile(p);
+                Profile back = store.LoadProfiles().Single();
+                Assert.Equal("Mine", back.Name, "name trimmed");
+                Assert.Equal((byte)77, back.Brightness, "brightness");
+                Assert.Equal(new Rgb(1, 2, 3), back.Keys["KeyQ"], "key colour");
+                Assert.Equal(new Rgb(4, 5, 6), back.Language.Colors[Lang.Ua], "language colour");
+                Assert.Equal("Tab", back.Language.IndicatorKey, "indicator key");
+                string text = File.ReadAllText(Path.Combine(folder, "profiles", p.Id + ".json"));
+                Assert.True(text.Contains("\"#010203\"", StringComparison.Ordinal), "hex colours in JSON");
+
+                File.WriteAllText(Path.Combine(folder, "profiles", "x.json"),
+                    "{\"name\":\"X\",\"keys\":{\"Nope\":\"#000000\"},\"language\":{\"indicatorKey\":\"Nope\",\"flashMs\":99999}}");
+                Profile repaired = store.LoadProfiles().Single(q => q.Name == "X");
+                Assert.Equal(0, repaired.Keys.Count, "unknown key dropped");
+                Assert.Equal("Escape", repaired.Language.IndicatorKey, "indicator repaired");
+                Assert.Equal(LanguageStyle.MaxFlashMs, repaired.Language.FlashMs, "flash clamped");
+                Assert.Equal(8, repaired.Groups.Count, "groups filled");
+
+                var settings = new AppSettings { ActiveProfile = p.Id, StartMinimized = true };
+                store.SaveSettings(settings);
+                Assert.Equal(p.Id, store.LoadSettings().ActiveProfile, "settings");
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        public static void Corrupt()
+        {
+            string folder = TempFolder();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(folder, "profiles"));
+                File.WriteAllText(Path.Combine(folder, "profiles", "bad.json"), "{ not json");
+                File.WriteAllText(Path.Combine(folder, "profiles", "badcolor.json"), "{\"groups\":{\"Letters\":\"red\"}}");
+                var warnings = new List<string>();
+                List<Profile> profiles = new ProfileStore(folder).LoadProfiles(warnings.Add);
+                Assert.Equal(2, warnings.Count, "warnings");
+                Assert.Equal(3, profiles.Count, "built-ins instead");
+                File.WriteAllText(Path.Combine(folder, "settings.json"), "garbage");
+                Assert.Equal("classic", new ProfileStore(folder).LoadSettings().ActiveProfile, "default settings");
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+    }
+
+    internal static class EngineTests
+    {
+        private static Scene SceneOf(Rgb color, byte brightness = 200) =>
+            new(Enumerable.Repeat(color, 87).ToArray(), brightness);
+
+        public static void Lifecycle()
+        {
+            var kb = new FakeKeyboard();
+            Rgb[] before = (Rgb[])kb.Direct.Clone();
+            var engine = new LightingEngine(kb);
+            engine.Show(SceneOf(new(5, 5, 5)));
+            engine.Start();
+            Assert.Eventually(() => kb.Direct.All(c => c == new Rgb(5, 5, 5)), "frame shown");
+            Assert.Equal(EngineState.Connected, engine.Status.State, "connected");
+            engine.Dispose();
+            Assert.True(kb.Direct.SequenceEqual(before), "restored on exit");
+            Assert.Equal((byte)3, kb.Mode, "mode restored");
+        }
+
+        public static void Reconnect()
+        {
+            var kb = new FakeKeyboard();
+            using var engine = new LightingEngine(kb);
+            engine.Show(SceneOf(new(5, 5, 5)));
+            engine.Start();
+            Assert.Eventually(() => engine.Status.State == EngineState.Connected, "first connect");
+            kb.Present = false;
+            engine.Show(SceneOf(new(6, 6, 6)));
+            Assert.Eventually(() => engine.Status.State is EngineState.Error or EngineState.Searching, "lost");
+            kb.Present = true;
+            Assert.Eventually(() => kb.Direct.All(c => c == new Rgb(6, 6, 6)), "shown after replug", 8000);
+            Assert.Equal(2, kb.OpenCount, "opened twice");
+        }
+
+        public static void TakeOver()
+        {
+            var kb = new FakeKeyboard();
+            using var engine = new LightingEngine(kb);
+            engine.Show(SceneOf(new(5, 5, 5)));
+            engine.Start();
+            Assert.Eventually(() => kb.Mode == Protocol.DirectMode, "direct");
+            lock (kb) kb.Mode = 7; // e.g. Fn+4 loaded a profile with an effect
+            Assert.Eventually(() => engine.Status.State == EngineState.KeyboardTookOver, "noticed", 6000);
+            Assert.Equal((byte)7, kb.Mode, "user's mode kept");
+            Assert.True(engine.Paused, "paused");
+        }
+
+        public static void PauseResume()
+        {
+            var kb = new FakeKeyboard();
+            using var engine = new LightingEngine(kb);
+            engine.Show(SceneOf(new(5, 5, 5)));
+            engine.Start();
+            Assert.Eventually(() => kb.Mode == Protocol.DirectMode, "direct");
+            engine.Pause();
+            Assert.Eventually(() => engine.Status.State == EngineState.Paused && kb.Mode == 3, "restored on pause");
+            engine.Resume();
+            Assert.Eventually(() => kb.Mode == Protocol.DirectMode && kb.Direct.All(c => c == new Rgb(5, 5, 5)), "retaken");
+        }
+    }
+}

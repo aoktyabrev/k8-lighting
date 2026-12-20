@@ -1,0 +1,11 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>K8Lighting.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../assets/k8-rgb-ansi.json" LogicalName="K8Lighting.Leds" />
+    <EmbeddedResource Include="../../assets/k8-ansi-keycaps.json" LogicalName="K8Lighting.Keycaps" />
+  </ItemGroup>
+</Project>

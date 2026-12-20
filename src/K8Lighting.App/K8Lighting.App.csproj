@@ -1,0 +1,21 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>K8Lighting</AssemblyName>
+    <RootNamespace>K8Lighting.App</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <ApplicationIcon>../../assets/k8lighting.ico</ApplicationIcon>
+    <NoWarn>$(NoWarn);CA1303;CA2000</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../K8Lighting.Core/K8Lighting.Core.csproj" />
+    <ProjectReference Include="../K8Lighting.Windows/K8Lighting.Windows.csproj" />
+  </ItemGroup>
+</Project>

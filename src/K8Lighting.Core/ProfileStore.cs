@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 Artem Oktyabrev
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace K8Lighting.Core;
+
+public sealed class AppSettings
+{
+    public string ActiveProfile { get; set; } = "classic";
+    public bool StartMinimized { get; set; }
+    public bool CloseToTray { get; set; } = true;
+    public bool TrayHintShown { get; set; }
+}
+
+/// <summary>Profiles and settings as JSON files in one folder on this computer.</summary>
+public sealed class ProfileStore(string folder)
+{
+    public const long MaxFileBytes = 256 * 1024;
+
+    public string Folder { get; } = folder;
+    private string ProfilesFolder => Path.Combine(Folder, "profiles");
+    private string SettingsPath => Path.Combine(Folder, "settings.json");
+
+    public static JsonSerializerOptions Json { get; } = CreateOptions();
+
+    private static JsonSerializerOptions CreateOptions()
+    {
+        var options = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DictionaryKeyPolicy = null,
+            ReadCommentHandling = JsonCommentHandling.Skip,
+            AllowTrailingCommas = true,
+        };
+        options.Converters.Add(new JsonStringEnumConverter());
+        options.Converters.Add(new RgbConverter());
+        return options;
+    }
+
+    public List<Profile> LoadProfiles(Action<string>? warn = null)
+    {
+        var result = new List<Profile>();
+        if (Directory.Exists(ProfilesFolder))
+        {
+            foreach (string file in Directory.EnumerateFiles(ProfilesFolder, "*.json").Order(StringComparer.Ordinal))
+            {
+                try
+                {
+                    Profile profile = ReadProfile(file);
+                    if (result.Any(p => p.Id == profile.Id)) profile.Id = Guid.NewGuid().ToString("N");
+                    result.Add(profile);
+                }
+                catch (Exception e) when (e is IOException or JsonException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    warn?.Invoke($"{Path.GetFileName(file)}: {e.Message}");
+                }
+            }
+        }
+        if (result.Count == 0) result.AddRange(Profile.BuiltIns());
+        return result;
+    }
+
+    public static Profile ReadProfile(string path)
+    {
+        var info = new FileInfo(path);
+        if (info.Length > MaxFileBytes) throw new InvalidDataException("Profile file is too large.");
+        Profile profile = JsonSerializer.Deserialize<Profile>(File.ReadAllBytes(path), Json)
+            ?? throw new InvalidDataException("Empty profile.");
+        profile.Normalize();
+        return profile;
+    }
+
+    public void SaveProfile(Profile profile)
+    {
+        profile.Normalize();
+        WriteAtomic(Path.Combine(ProfilesFolder, profile.Id + ".json"), JsonSerializer.SerializeToUtf8Bytes(profile, Json));
+    }
+
+    public void DeleteProfile(Profile profile)
+    {
+        string path = Path.Combine(ProfilesFolder, profile.Id + ".json");
+        if (File.Exists(path)) File.Delete(path);
+    }
+
+    public static void Export(Profile profile, string path) =>
+        WriteAtomic(path, JsonSerializer.SerializeToUtf8Bytes(profile, Json));
+
+    public AppSettings LoadSettings()
+    {
+        try
+        {
+            if (File.Exists(SettingsPath) && new FileInfo(SettingsPath).Length <= MaxFileBytes)
+                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllBytes(SettingsPath), Json) ?? new();
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+        }
+        return new();
+    }
+
+    public void SaveSettings(AppSettings settings) =>
+        WriteAtomic(SettingsPath, JsonSerializer.SerializeToUtf8Bytes(settings, Json));
+
+    private static void WriteAtomic(string path, byte[] bytes)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        string temp = path + ".tmp";
+        File.WriteAllBytes(temp, bytes);
+        File.Move(temp, path, overwrite: true);
+    }
+
+    private sealed class RgbConverter : JsonConverter<Rgb>
+    {
+        public override Rgb Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            Rgb.TryParse(reader.GetString(), out Rgb c) ? c : throw new JsonException("Colour must be #RRGGBB.");
+
+        public override void Write(Utf8JsonWriter writer, Rgb value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value.ToHex());
+
+        public override Rgb ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            Read(ref reader, typeToConvert, options);
+
+        public override void WriteAsPropertyName(Utf8JsonWriter writer, Rgb value, JsonSerializerOptions options) =>
+            writer.WritePropertyName(value.ToHex());
+    }
+}
